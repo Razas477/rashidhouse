@@ -1,11 +1,16 @@
-<div align="center">
+# House of Rashid — Luxury E-Commerce Platform
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Complete luxury storefront and operations platform for **House of Rashid** (Perfumes, Watches, and Bags in Pakistan).
 
-  <h1>Built with AI Studio</h2>
+## 1. Running on XAMPP (PHP 8+ & MySQL)
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+1. Copy the project folder into your XAMPP `htdocs/` directory (for example, `C:\xampp\htdocs\house-of-rashid\`).
+   *Note: If running inside a subfolder rather than a VirtualHost root, point an Apache VirtualHost `DocumentRoot` to the project root so root-relative paths (`/assets/...`, `/perfumes.php`, `/admin/index.php`) resolve directly.*
+2. Start **Apache** and **MySQL** in the XAMPP Control Panel.
+3. Open **phpMyAdmin** (`http://localhost/phpmyadmin`) and import `database/database.sql`. This creates the `house_of_rashid` database, all 13 tables, sample catalog products (Perfumes, Watches, Bags), sample reviews, and default configurable settings.
+4. Review `config/db.php` if your MySQL username/password differs from default XAMPP (`root` with empty password).
+5. Visit `http://localhost/admin/setup.php` once to claim the store administrator credentials, then sign in at `/admin/index.php`.
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## 2. Live Preview Mode (Node.js + SQLite)
 
-</div>
+Inside cloud preview environments without Apache/PHP, `server.ts` serves the matching live interactive storefront and admin dashboard backed by SQLite (`data/house_of_rashid.db`).

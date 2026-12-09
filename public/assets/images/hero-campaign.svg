@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs><linearGradient id="leftScrim" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#130D0A" stop-opacity="0.96"/><stop offset="65%" stop-color="#130D0A" stop-opacity="0.78"/><stop offset="100%" stop-color="#130D0A" stop-opacity="0"/></linearGradient>
+    <radialGradient id="salonGlow" cx="68%" cy="42%" r="62%">
+      <stop offset="0%" stop-color="#6B2B1C" stop-opacity="0.88"/>
+      <stop offset="48%" stop-color="#2D0F12" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#130D0A"/>
+    </radialGradient>
+    <linearGradient id="heroGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F2D69B"/>
+      <stop offset="50%" stop-color="#C49A59"/>
+      <stop offset="100%" stop-color="#7B5624"/>
+    </linearGradient>
+    <linearGradient id="silkDress" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7E1B28"/>
+      <stop offset="100%" stop-color="#2E060C"/>
+    </linearGradient>
+    <linearGradient id="marbleTable" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#221712"/>
+      <stop offset="50%" stop-color="#3E2A20"/>
+      <stop offset="100%" stop-color="#19110D"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#salonGlow)"/>
+  <!-- Architectural marble arches -->
+  <path d="M760 880 L760 220 C760 110, 980 110, 980 220 L980 880" fill="none" stroke="#C49A59" stroke-opacity="0.22" stroke-width="2"/>
+  <path d="M1040 880 L1040 190 C1040 80, 1280 80, 1280 190 L1280 880" fill="none" stroke="#C49A59" stroke-opacity="0.18" stroke-width="2"/>
+  <path d="M1320 880 L1320 220 C1320 110, 1540 110, 1540 220 L1540 880" fill="none" stroke="#C49A59" stroke-opacity="0.14" stroke-width="2"/>
+  <!-- Warm ambient chandelier bokeh -->
+  <circle cx="940" cy="180" r="140" fill="#C49A59" opacity="0.08"/>
+  <circle cx="1180" cy="240" r="180" fill="#E6B770" opacity="0.07"/>
+  <!-- Gentleman silhouette in tailored tux -->
+  <path d="M780 710 C780 510, 825 430, 915 415 L990 415 C1065 430, 1095 510, 1100 710 Z" fill="#120C0A"/>
+  <circle cx="950" cy="312" r="56" fill="#2B1C16"/>
+  <path d="M902 292 C910 248, 995 245, 1004 294 C985 268, 922 268, 902 292 Z" fill="#0E0908"/>
+  <path d="M926 420 L952 505 L978 420 Z" fill="#F7F0E6" opacity="0.88"/>
+  <!-- Woman in crimson silk gown -->
+  <path d="M1130 710 C1140 530, 1185 450, 1255 445 C1325 450, 1380 540, 1410 710 Z" fill="url(#silkDress)"/>
+  <circle cx="1245" cy="340" r="50" fill="#35221B"/>
+  <path d="M1200 322 C1210 278, 1292 280, 1300 335 C1288 390, 1315 445, 1292 480 C1272 440, 1272 365, 1200 322 Z" fill="#140C09"/>
+  <!-- Marble plinth -->
+  <rect x="0" y="695" width="1600" height="205" fill="url(#marbleTable)"/>
+  <line x1="0" y1="695" x2="1600" y2="695" stroke="#C49A59" stroke-opacity="0.45" stroke-width="2"/>
+  <!-- Foreground flagship Noir flacon -->
+  <rect x="930" y="458" width="44" height="32" rx="4" fill="url(#heroGold)"/>
+  <rect x="922" y="420" width="60" height="40" rx="5" fill="#130D0A" stroke="url(#heroGold)" stroke-width="1.8"/>
+  <rect x="874" y="490" width="156" height="206" rx="10" fill="#130D0A" stroke="url(#heroGold)" stroke-width="2"/>
+  <rect x="888" y="508" width="128" height="170" rx="6" fill="#2A0E12"/>
+  <rect x="892" y="512" width="12" height="156" rx="3" fill="#FFFFFF" opacity="0.14"/>
+  <rect x="910" y="556" width="84" height="68" rx="3" fill="#130D0A" stroke="url(#heroGold)" stroke-width="1.2"/>
+  <text x="952" y="586" text-anchor="middle" font-family="Georgia, serif" font-size="24" font-weight="700" fill="url(#heroGold)">HR</text>
+  <text x="952" y="608" text-anchor="middle" font-family="sans-serif" font-size="8" fill="#F7F0E6" letter-spacing="2">HOUSE OF RASHID</text>
+  <!-- Crimson rose petals on marble -->
+  <ellipse cx="780" cy="728" rx="42" ry="18" fill="#63121E"/>
+  <ellipse cx="818" cy="712" rx="28" ry="16" fill="#841828"/>
+  <ellipse cx="1095" cy="738" rx="36" ry="14" fill="#5C101B"/>
+  <!-- Left editorial scrim for crisp headline contrast -->
+  <rect width="840" height="900" fill="url(#leftScrim)" opacity="0.9"/>
+</svg>

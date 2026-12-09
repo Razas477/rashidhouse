@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 400" width="500" height="400">
+  <defs>
+    <linearGradient id="bagbg-shld" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FAF5EE"/>
+      <stop offset="100%" stop-color="#E7DBCB"/>
+    </linearGradient>
+    <linearGradient id="leather-shld" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#331F18"/>
+      <stop offset="100%" stop-color="#170D09"/>
+    </linearGradient>
+    <linearGradient id="baggold-shld" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#EED29A"/>
+      <stop offset="50%" stop-color="#C49A59"/>
+      <stop offset="100%" stop-color="#875F27"/>
+    </linearGradient>
+    <radialGradient id="bshad-shld" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#130D0A" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#130D0A" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="500" height="400" fill="url(#bagbg-shld)"/>
+  <ellipse cx="250" cy="340" rx="140" ry="18" fill="url(#bshad-shld)"/>
+  <path d="M168 156 C168 65, 332 65, 332 156" fill="none" stroke="url(#baggold-shld)" stroke-width="5" stroke-dasharray="6 3"/>
+         <rect x="138" y="152" width="224" height="162" rx="18" fill="url(#leather-shld)" stroke="#0E0705" stroke-width="1.5"/>
+         <path d="M138 170 L250 232 L362 170" fill="#331F18" stroke="#C49A59" stroke-opacity="0.45" stroke-width="1.2"/>
+         <rect x="236" y="220" width="28" height="20" rx="4" fill="url(#baggold-shld)"/>
+  <text x="250" y="294" text-anchor="middle" font-family="Georgia, serif" font-size="14" font-weight="700" fill="#F7F0E6" letter-spacing="2.5">HR</text>
+  <text x="250" y="310" text-anchor="middle" font-family="sans-serif" font-size="7" fill="#EED29A" letter-spacing="1.6">NOIR SHOULDER</text>
+</svg>

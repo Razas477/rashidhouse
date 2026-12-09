@@ -1,0 +1,362 @@
+{
+  "entities": {
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Trusted administrator marker document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["super_admin", "manager"],
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "WebsiteSettings": {
+      "title": "WebsiteSettings",
+      "description": "Public storefront configuration document stored at websiteSettings/storefront.",
+      "type": "object",
+      "properties": {
+        "site_name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "announcement_text": { "type": "string", "maxLength": 240 },
+        "hero_headline": { "type": "string", "maxLength": 160 },
+        "hero_subtitle": { "type": "string", "maxLength": 240 },
+        "contact_phone": { "type": "string", "maxLength": 60 },
+        "contact_whatsapp": { "type": "string", "maxLength": 60 },
+        "contact_email": { "type": "string", "maxLength": 160 },
+        "contact_address": { "type": "string", "maxLength": 240 },
+        "social_instagram": { "type": "string", "maxLength": 240 },
+        "social_facebook": { "type": "string", "maxLength": 240 },
+        "social_tiktok": { "type": "string", "maxLength": 240 },
+        "shipping_fee_pkr": { "type": "string", "maxLength": 20 },
+        "bank_transfer_instructions": { "type": "string", "maxLength": 600 },
+        "hero_video_url": { "type": "string", "maxLength": 500 },
+        "campaign_video_url": { "type": "string", "maxLength": 4000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["site_name", "announcement_text", "hero_headline", "hero_subtitle", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Storefront product category (Perfumes, Watches, Bags).",
+      "type": "object",
+      "properties": {
+        "numericId": { "type": "number" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "slug": { "type": "string", "pattern": "^[a-z0-9\\-]+$", "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 500 },
+        "banner_image": { "type": "string", "maxLength": 300 },
+        "display_order": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["numericId", "name", "slug", "display_order", "isActive", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Curated luxury catalog item across perfumes, watches, and leather bags.",
+      "type": "object",
+      "properties": {
+        "numericId": { "type": "number" },
+        "category_id": { "type": "number" },
+        "category_name": { "type": "string", "maxLength": 60 },
+        "category_slug": { "type": "string", "pattern": "^[a-z0-9\\-]+$", "maxLength": 60 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "slug": { "type": "string", "pattern": "^[a-z0-9\\-]+$", "maxLength": 140 },
+        "brand": { "type": "string", "maxLength": 100 },
+        "sku": { "type": "string", "pattern": "^[A-Za-z0-9_\\-]+$", "maxLength": 64 },
+        "price": { "type": "number" },
+        "old_price": { "type": "number" },
+        "discount_percent": { "type": "number" },
+        "stock": { "type": "number" },
+        "gender": { "type": "string", "enum": ["Men", "Women", "Unisex"] },
+        "sub_collection": { "type": "string", "maxLength": 80 },
+        "fragrance_family": { "type": "string", "maxLength": 60 },
+        "watch_style": { "type": "string", "maxLength": 60 },
+        "bag_type": { "type": "string", "maxLength": 60 },
+        "color": { "type": "string", "maxLength": 60 },
+        "scent_notes": { "type": "string", "maxLength": 240 },
+        "short_description": { "type": "string", "maxLength": 360 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "featured": { "type": "number" },
+        "is_best_seller": { "type": "number" },
+        "is_new_arrival": { "type": "number" },
+        "rating_avg": { "type": "number" },
+        "review_count": { "type": "number" },
+        "is_sample": { "type": "number" },
+        "primary_image": { "type": "string", "maxLength": 500 },
+        "video_url": { "type": "string", "maxLength": 500 },
+        "imageUrls": { "type": "array" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "numericId",
+        "category_id",
+        "category_name",
+        "category_slug",
+        "name",
+        "slug",
+        "brand",
+        "sku",
+        "price",
+        "discount_percent",
+        "stock",
+        "gender",
+        "short_description",
+        "description",
+        "featured",
+        "is_best_seller",
+        "is_new_arrival",
+        "rating_avg",
+        "review_count",
+        "is_sample",
+        "primary_image",
+        "imageUrls",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Verified customer review on a catalog product.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "productId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "product_id": { "type": "number" },
+        "product_name": { "type": "string", "maxLength": 140 },
+        "reviewer_name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "reviewer_city": { "type": "string", "maxLength": 60 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "minLength": 3, "maxLength": 1000 },
+        "isApproved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "productId", "product_id", "reviewer_name", "reviewer_city", "rating", "comment", "isApproved", "createdAt", "updatedAt"]
+    },
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "Isolated PII profile stored under users/{userId}/private/profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "full_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "address": { "type": "string", "maxLength": 300 },
+        "city": { "type": "string", "maxLength": 80 },
+        "province": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "full_name", "email", "createdAt", "updatedAt"]
+    },
+    "CartItemDoc": {
+      "title": "CartItemDoc",
+      "description": "Authenticated user shopping cart item under users/{userId}/cart/{productId}.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "productId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "product_id": { "type": "number" },
+        "quantity": { "type": "number" },
+        "name": { "type": "string", "maxLength": 140 },
+        "slug": { "type": "string", "maxLength": 140 },
+        "price": { "type": "number" },
+        "old_price": { "type": "number" },
+        "stock": { "type": "number" },
+        "category_name": { "type": "string", "maxLength": 60 },
+        "image_url": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "productId", "product_id", "quantity", "name", "slug", "price", "stock", "category_name", "image_url", "createdAt", "updatedAt"]
+    },
+    "WishlistItemDoc": {
+      "title": "WishlistItemDoc",
+      "description": "Authenticated user saved product under users/{userId}/wishlist/{productId}.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "productId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "product_id": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "productId", "product_id", "createdAt"]
+    },
+    "OrderDoc": {
+      "title": "OrderDoc",
+      "description": "Authenticated customer order containing shipping details and total.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "order_number": { "type": "string", "pattern": "^[A-Z0-9\\-]+$", "maxLength": 32 },
+        "full_name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 30 },
+        "phone_last4": { "type": "string", "maxLength": 4 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "address": { "type": "string", "minLength": 4, "maxLength": 300 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "province": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "payment_method": { "type": "string", "enum": ["Cash on Delivery", "Bank Transfer", "JazzCash", "Easypaisa"] },
+        "payment_status": { "type": "string", "enum": ["Pending", "Awaiting Verification", "Paid", "Refunded"] },
+        "order_status": { "type": "string", "enum": ["Order Placed", "Processing", "Shipped", "Out for Delivery", "Delivered", "Cancelled"] },
+        "subtotal": { "type": "number" },
+        "shipping_fee": { "type": "number" },
+        "total_amount": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "order_number",
+        "full_name",
+        "phone",
+        "phone_last4",
+        "email",
+        "address",
+        "city",
+        "province",
+        "payment_method",
+        "payment_status",
+        "order_status",
+        "subtotal",
+        "shipping_fee",
+        "total_amount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderItemDoc": {
+      "title": "OrderItemDoc",
+      "description": "Line item stored inside orders/{orderId}/items/{itemId} subcollection.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "productId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "product_id": { "type": "number" },
+        "product_name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "unit_price": { "type": "number" },
+        "quantity": { "type": "number" },
+        "line_total": { "type": "number" }
+      },
+      "required": ["orderId", "productId", "product_id", "product_name", "unit_price", "quantity", "line_total"]
+    },
+    "OrderTrackingSummary": {
+      "title": "OrderTrackingSummary",
+      "description": "Non-PII order dispatch summary keyed by uppercase order number for status lookup.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "orderId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "order_number": { "type": "string", "pattern": "^[A-Z0-9\\-]+$", "maxLength": 32 },
+        "phone_last4": { "type": "string", "maxLength": 4 },
+        "city": { "type": "string", "maxLength": 80 },
+        "province": { "type": "string", "maxLength": 80 },
+        "order_status": { "type": "string", "enum": ["Order Placed", "Processing", "Shipped", "Out for Delivery", "Delivered", "Cancelled"] },
+        "payment_status": { "type": "string", "enum": ["Pending", "Awaiting Verification", "Paid", "Refunded"] },
+        "total_amount": { "type": "number" },
+        "item_summary": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "orderId", "order_number", "phone_last4", "city", "province", "order_status", "payment_status", "total_amount", "item_summary", "createdAt", "updatedAt"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Concierge contact form inquiry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "full_name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 3, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["Unread", "Read", "Resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "full_name", "email", "subject", "message", "status", "createdAt"]
+    },
+    "NewsletterSubscriber": {
+      "title": "NewsletterSubscriber",
+      "description": "Newsletter subscription record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Admin role assignment documents."
+    },
+    "/websiteSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/WebsiteSettings" },
+      "description": "Public storefront configuration document."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Public storefront categories."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Public luxury products catalog."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Customer reviews for products."
+    },
+    "/users/{userId}/private/{profileDoc}": {
+      "schema": { "$ref": "#/entities/UserPrivateProfile" },
+      "description": "Private PII user profile."
+    },
+    "/users/{userId}/cart/{productId}": {
+      "schema": { "$ref": "#/entities/CartItemDoc" },
+      "description": "Per-user shopping bag items."
+    },
+    "/users/{userId}/wishlist/{productId}": {
+      "schema": { "$ref": "#/entities/WishlistItemDoc" },
+      "description": "Per-user saved wishlist product references."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderDoc" },
+      "description": "Customer orders."
+    },
+    "/orders/{orderId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/OrderItemDoc" },
+      "description": "Order line items subcollection."
+    },
+    "/orderTracking/{trackingId}": {
+      "schema": { "$ref": "#/entities/OrderTrackingSummary" },
+      "description": "Non-PII order status summary keyed by order number."
+    },
+    "/contactMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Concierge contact inquiries."
+    },
+    "/newsletterSubscribers/{subscriberId}": {
+      "schema": { "$ref": "#/entities/NewsletterSubscriber" },
+      "description": "Newsletter subscription records."
+    }
+  }
+}

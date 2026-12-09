@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675">
+  <defs>
+    <radialGradient id="c3" cx="50%" cy="50%" r="55%"><stop offset="0%" stop-color="#6B2024"/><stop offset="100%" stop-color="#100A08"/></radialGradient>
+    <linearGradient id="c3g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#F2D69B"/><stop offset="50%" stop-color="#C49A59"/><stop offset="100%" stop-color="#7B5624"/></linearGradient>
+  </defs>
+  <rect width="1200" height="675" fill="url(#c3)"/>
+  <rect x="465" y="180" width="270" height="360" rx="16" fill="#130D0A" stroke="url(#c3g)" stroke-width="3"/>
+  <rect x="488" y="206" width="224" height="308" rx="10" fill="#3A0D15"/>
+  <rect x="546" y="128" width="108" height="54" rx="4" fill="url(#c3g)"/>
+  <rect x="530" y="64" width="140" height="68" rx="8" fill="#130D0A" stroke="url(#c3g)" stroke-width="2.5"/>
+  <rect x="520" y="295" width="160" height="122" rx="4" fill="#130D0A" stroke="url(#c3g)" stroke-width="1.8"/>
+  <text x="600" y="352" text-anchor="middle" font-family="Georgia, serif" font-size="42" font-weight="700" fill="url(#c3g)">HR</text>
+  <text x="600" y="388" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#F7F0E6" letter-spacing="3">RASHID NOIR</text>
+</svg>

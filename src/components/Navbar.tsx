@@ -1,0 +1,265 @@
+import { useState, type FormEvent } from 'react';
+import { Search, User, Heart, ShoppingBag, Menu, X } from 'lucide-react';
+import type { AppRoute, Product } from '../types';
+import { apiFetch, formatPKR } from '../lib/api';
+import { BrandLogo } from './BrandLogo';
+
+interface NavbarProps {
+  currentRoute: AppRoute;
+  navigate: (route: AppRoute) => void;
+  announcement: string;
+  cartCount: number;
+  wishlistCount: number;
+  isLoggedIn: boolean;
+  firestoreSeeded?: boolean;
+  allProducts?: Product[];
+  onOpenCart: () => void;
+}
+
+export function Navbar({
+  currentRoute,
+  navigate,
+  announcement,
+  cartCount,
+  wishlistCount,
+  isLoggedIn,
+  firestoreSeeded,
+  allProducts,
+  onOpenCart,
+}: NavbarProps) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<Product[]>([]);
+  const [searching, setSearching] = useState(false);
+
+  const navItems: Array<{ label: string; route: AppRoute; activeKey: string }> = [
+    { label: 'Home', route: { page: 'home' }, activeKey: 'home' },
+    { label: 'Perfumes', route: { page: 'perfumes' }, activeKey: 'perfumes' },
+    { label: 'Watches', route: { page: 'watches' }, activeKey: 'watches' },
+    { label: 'Bags', route: { page: 'bags' }, activeKey: 'bags' },
+    { label: 'About Us', route: { page: 'about' }, activeKey: 'about' },
+    { label: 'Contact', route: { page: 'contact' }, activeKey: 'contact' },
+    { label: 'Admin', route: { page: 'admin' }, activeKey: 'admin' },
+  ];
+
+  async function handleSearch(e: FormEvent) {
+    e.preventDefault();
+    const needle = query.trim().toLowerCase();
+    if (!needle) return;
+    setSearching(true);
+    try {
+      if (firestoreSeeded && allProducts && allProducts.length > 0) {
+        setResults(
+          allProducts.filter(
+            (p) =>
+              p.name.toLowerCase().includes(needle) ||
+              p.brand.toLowerCase().includes(needle) ||
+              p.scent_notes.toLowerCase().includes(needle) ||
+              p.short_description.toLowerCase().includes(needle)
+          )
+        );
+        return;
+      }
+      const data = await apiFetch<{ products: Product[] }>(`/api/products?q=${encodeURIComponent(query.trim())}`);
+      setResults(data.products);
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  return (
+    <header className="sticky top-0 z-40 bg-[#130D0A] text-[#F7F0E6] border-b border-[#C49A59]/20">
+      <div className="bg-[#4A1019] text-[#F7F0E6] text-xs tracking-wide py-1.5 px-4 text-center">
+        <span>{announcement || 'Free Shipping Across Pakistan | Easy Returns Within 7 Days'}</span>
+      </div>
+
+      <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setMobileOpen(!mobileOpen)}
+            aria-label="Toggle navigation menu"
+            className="lg:hidden p-2 text-[#F7F0E6] hover:text-[#C49A59] transition-colors"
+          >
+            {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate({ page: 'home' })}
+            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C49A59]"
+          >
+            <BrandLogo size="sm" titleClassName="font-['Plus_Jakarta_Sans',sans-serif]" />
+          </button>
+        </div>
+
+        <nav className="hidden lg:flex items-center gap-7" aria-label="Primary navigation">
+          {navItems.map((item) => {
+            const isActive = currentRoute.page === item.activeKey;
+            return (
+              <button
+                key={item.activeKey}
+                type="button"
+                onClick={() => navigate(item.route)}
+                className={`text-sm tracking-wide whitespace-nowrap shrink-0 pb-0.5 transition-colors border-b ${
+                  isActive
+                    ? 'text-[#C49A59] border-[#C49A59]'
+                    : 'text-[#F7F0E6]/85 border-transparent hover:text-[#C49A59]'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={() => setSearchOpen(!searchOpen)}
+            aria-label="Search catalog"
+            className="p-2 text-[#F7F0E6]/90 hover:text-[#C49A59] transition-colors"
+          >
+            <Search className="w-4 h-4 sm:w-5 sm:h-5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate(isLoggedIn ? { page: 'account' } : { page: 'login' })}
+            aria-label="Customer account"
+            className="p-2 text-[#F7F0E6]/90 hover:text-[#C49A59] transition-colors"
+          >
+            <User className="w-4 h-4 sm:w-5 sm:h-5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate({ page: 'wishlist' })}
+            aria-label="Wishlist"
+            className="relative p-2 text-[#F7F0E6]/90 hover:text-[#C49A59] transition-colors"
+          >
+            <Heart className="w-4 h-4 sm:w-5 sm:h-5" />
+            {wishlistCount > 0 && (
+              <span className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 bg-[#C49A59] text-[#130D0A] text-[10px] font-bold flex items-center justify-center rounded-full tabular-nums">
+                {wishlistCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenCart}
+            aria-label="Shopping cart"
+            className="relative p-2 text-[#F7F0E6]/90 hover:text-[#C49A59] transition-colors"
+          >
+            <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5" />
+            {cartCount > 0 && (
+              <span className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 bg-[#4A1019] border border-[#C49A59] text-[#F7F0E6] text-[10px] font-bold flex items-center justify-center rounded-full tabular-nums">
+                {cartCount}
+              </span>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {mobileOpen && (
+        <div className="lg:hidden bg-[#130D0A] border-t border-[#C49A59]/20 px-4 py-4 space-y-2">
+          {navItems.map((item) => (
+            <button
+              key={item.activeKey}
+              type="button"
+              onClick={() => {
+                navigate(item.route);
+                setMobileOpen(false);
+              }}
+              className="block w-full text-left py-2 px-2 text-sm text-[#F7F0E6] hover:text-[#C49A59]"
+            >
+              {item.label}
+            </button>
+          ))}
+          <div className="pt-2 border-t border-[#C49A59]/20 flex gap-4">
+            <button
+              type="button"
+              onClick={() => {
+                navigate({ page: 'track' });
+                setMobileOpen(false);
+              }}
+              className="text-xs text-[#C49A59] py-1"
+            >
+              Track Order
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                navigate({ page: 'admin' });
+                setMobileOpen(false);
+              }}
+              className="text-xs text-[#F7F0E6]/70 py-1"
+            >
+              Admin Portal
+            </button>
+          </div>
+        </div>
+      )}
+
+      {searchOpen && (
+        <div className="bg-[#FAF5EE] text-[#130D0A] border-b border-[#130D0A]/15 px-4 py-5">
+          <div className="max-w-3xl mx-auto">
+            <form onSubmit={handleSearch} className="flex gap-3">
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search perfumes, oud, chronographs, leather bags..."
+                className="flex-1 bg-white border border-[#130D0A]/20 px-4 py-2.5 text-sm focus:outline-none focus:border-[#4A1019]"
+              />
+              <button
+                type="submit"
+                className="px-6 py-2.5 bg-[#4A1019] text-[#F7F0E6] text-sm font-medium hover:bg-[#350A11] transition-colors whitespace-nowrap"
+              >
+                {searching ? 'Searching...' : 'Search'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchOpen(false);
+                  setResults([]);
+                }}
+                className="px-3 py-2.5 text-sm text-[#130D0A]/70 hover:text-[#130D0A]"
+              >
+                Close
+              </button>
+            </form>
+            {results.length > 0 && (
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-72 overflow-y-auto">
+                {results.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      navigate({ page: 'product', slug: p.slug });
+                      setSearchOpen(false);
+                    }}
+                    className="flex items-center gap-3 p-2.5 bg-white border border-[#130D0A]/10 hover:border-[#C49A59] text-left transition-colors"
+                  >
+                    <img
+                      src={p.primary_image}
+                      alt={p.name}
+                      className="w-14 h-12 object-cover bg-[#F7F0E6]"
+                      referrerPolicy="no-referrer"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium text-[#130D0A] truncate">{p.name}</div>
+                      <div className="text-xs text-[#4A1019] tabular-nums">{formatPKR(p.price)}</div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </header>
+  );
+}

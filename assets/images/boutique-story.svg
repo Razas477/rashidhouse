@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+  <defs>
+    <linearGradient id="stone" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#EFE5D6"/>
+      <stop offset="100%" stop-color="#D7C7B2"/>
+    </linearGradient>
+    <radialGradient id="warmWin" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#F2C87B"/>
+      <stop offset="100%" stop-color="#5B3618"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#stone)"/>
+  <rect x="70" y="60" width="660" height="390" fill="#E3D5C3" stroke="#B7A389" stroke-width="2"/>
+  <rect x="90" y="90" width="620" height="54" fill="#1C120E"/>
+  <text x="400" y="124" text-anchor="middle" font-family="Georgia, serif" font-size="22" font-weight="700" fill="#C49A59" letter-spacing="6">HOUSE OF RASHID</text>
+  <rect x="120" y="180" width="160" height="230" rx="80" fill="url(#warmWin)" stroke="#1C120E" stroke-width="6"/>
+  <rect x="320" y="170" width="160" height="280" rx="80" fill="#2A1410" stroke="#C49A59" stroke-width="4"/>
+  <rect x="520" y="180" width="160" height="230" rx="80" fill="url(#warmWin)" stroke="#1C120E" stroke-width="6"/>
+  <text x="400" y="255" text-anchor="middle" font-family="Georgia, serif" font-size="30" font-weight="700" fill="#C49A59">HR</text>
+  <rect x="0" y="445" width="800" height="55" fill="#C6B49D"/>
+</svg>

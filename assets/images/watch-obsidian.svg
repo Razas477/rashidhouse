@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 400" width="500" height="400">
+  <defs>
+    <linearGradient id="wbg-obs" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FAF5EE"/>
+      <stop offset="100%" stop-color="#E8DDD0"/>
+    </linearGradient>
+    <linearGradient id="metal-obs" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ECCE94"/>
+      <stop offset="50%" stop-color="#C49A59"/>
+      <stop offset="100%" stop-color="#855E27"/>
+    </linearGradient>
+    <radialGradient id="dial-obs" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#1A1715"/>
+      <stop offset="100%" stop-color="#080706"/>
+    </radialGradient>
+    <radialGradient id="wshad-obs" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#130D0A" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#130D0A" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="500" height="400" fill="url(#wbg-obs)"/>
+  <ellipse cx="250" cy="348" rx="95" ry="16" fill="url(#wshad-obs)"/>
+  <rect x="208" y="28" width="84" height="106" rx="8" fill="#141110" stroke="#0B0706" stroke-opacity="0.25"/>
+  <rect x="208" y="266" width="84" height="106" rx="8" fill="#141110" stroke="#0B0706" stroke-opacity="0.25"/>
+  <line x1="216" y1="36" x2="216" y2="120" stroke="#C49A59" stroke-opacity="0.35" stroke-width="1" stroke-dasharray="4 3"/>
+  <line x1="284" y1="36" x2="284" y2="120" stroke="#C49A59" stroke-opacity="0.35" stroke-width="1" stroke-dasharray="4 3"/>
+  <line x1="216" y1="280" x2="216" y2="364" stroke="#C49A59" stroke-opacity="0.35" stroke-width="1" stroke-dasharray="4 3"/>
+  <line x1="284" y1="280" x2="284" y2="364" stroke="#C49A59" stroke-opacity="0.35" stroke-width="1" stroke-dasharray="4 3"/>
+  <rect x="342" y="186" width="16" height="28" rx="4" fill="url(#metal-obs)"/>
+  <circle cx="250" cy="200" r="98" fill="url(#metal-obs)" stroke="#1D1815" stroke-width="2"/>
+  <circle cx="250" cy="200" r="88" fill="none" stroke="#130D0A" stroke-opacity="0.25" stroke-width="1.5"/>
+  <circle cx="250" cy="200" r="84" fill="url(#dial-obs)"/>
+  <circle cx="250" cy="200" r="78" fill="none" stroke="#C49A59" stroke-opacity="0.25" stroke-width="0.8"/>
+  <line x1="250.0" y1="134.0" x2="250.0" y2="124.0" stroke="#C49A59" stroke-width="3" stroke-linecap="round"/><line x1="283.0" y1="142.8" x2="288.0" y2="134.2" stroke="#C49A59" stroke-width="1.5" stroke-linecap="round"/><line x1="307.2" y1="167.0" x2="315.8" y2="162.0" stroke="#C49A59" stroke-width="1.5" stroke-linecap="round"/><line x1="316.0" y1="200.0" x2="326.0" y2="200.0" stroke="#C49A59" stroke-width="3" stroke-linecap="round"/><line x1="307.2" y1="233.0" x2="315.8" y2="238.0" stroke="#C49A59" stroke-width="1.5" stroke-linecap="round"/><line x1="283.0" y1="257.2" x2="288.0" y2="265.8" stroke="#C49A59" stroke-width="1.5" stroke-linecap="round"/><line x1="250.0" y1="266.0" x2="250.0" y2="276.0" stroke="#C49A59" stroke-width="3" stroke-linecap="round"/><line x1="217.0" y1="257.2" x2="212.0" y2="265.8" stroke="#C49A59" stroke-width="1.5" stroke-linecap="round"/><line x1="192.8" y1="233.0" x2="184.2" y2="238.0" stroke="#C49A59" stroke-width="1.5" stroke-linecap="round"/><line x1="184.0" y1="200.0" x2="174.0" y2="200.0" stroke="#C49A59" stroke-width="3" stroke-linecap="round"/><line x1="192.8" y1="167.0" x2="184.2" y2="162.0" stroke="#C49A59" stroke-width="1.5" stroke-linecap="round"/><line x1="217.0" y1="142.8" x2="212.0" y2="134.2" stroke="#C49A59" stroke-width="1.5" stroke-linecap="round"/>
+  <circle cx="250" cy="232" r="18" fill="none" stroke="#C49A59" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="250" y1="232" x2="250" y2="220" stroke="#C49A59" stroke-width="1.5" stroke-linecap="round"/>
+  <text x="250" y="166" text-anchor="middle" font-family="Georgia, serif" font-size="13" font-weight="700" fill="#C49A59" letter-spacing="2">HR</text>
+  <text x="250" y="178" text-anchor="middle" font-family="sans-serif" font-size="6.5" fill="#C49A59" opacity="0.85" letter-spacing="1.4">MINIMALIST</text>
+  <line x1="250" y1="200" x2="218" y2="176" stroke="#C49A59" stroke-width="4" stroke-linecap="round"/>
+  <line x1="250" y1="200" x2="288" y2="162" stroke="#C49A59" stroke-width="2.6" stroke-linecap="round"/>
+  <line x1="250" y1="200" x2="250" y2="132" stroke="#9E2A2B" stroke-width="1.2" stroke-linecap="round"/>
+  <circle cx="250" cy="200" r="5" fill="url(#metal-obs)"/>
+  <path d="M180 155 A82 82 0 0 1 305 135 A96 96 0 0 0 180 155 Z" fill="#FFFFFF" opacity="0.14"/>
+</svg>

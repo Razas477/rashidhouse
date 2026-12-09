@@ -1,0 +1,6 @@
+{
+  "name": "House of Rashid",
+  "description": "Luxury fragrance, fine timepiece, and leather goods storefront for House of Rashid in Pakistan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

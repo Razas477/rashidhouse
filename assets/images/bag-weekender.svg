@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 400" width="500" height="400">
+  <defs>
+    <linearGradient id="bagbg-wknd" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FAF5EE"/>
+      <stop offset="100%" stop-color="#E7DBCB"/>
+    </linearGradient>
+    <linearGradient id="leather-wknd" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#B58962"/>
+      <stop offset="100%" stop-color="#7A5638"/>
+    </linearGradient>
+    <linearGradient id="baggold-wknd" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#EED29A"/>
+      <stop offset="50%" stop-color="#C49A59"/>
+      <stop offset="100%" stop-color="#875F27"/>
+    </linearGradient>
+    <radialGradient id="bshad-wknd" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#130D0A" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#130D0A" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="500" height="400" fill="url(#bagbg-wknd)"/>
+  <ellipse cx="250" cy="340" rx="140" ry="18" fill="url(#bshad-wknd)"/>
+  <path d="M196 146 C196 72, 304 72, 304 146" fill="none" stroke="#7A5638" stroke-width="12" stroke-linecap="round"/>
+         <path d="M196 146 C196 72, 304 72, 304 146" fill="none" stroke="#C49A59" stroke-opacity="0.35" stroke-width="1.2"/>
+         <path d="M142 142 L358 142 L374 320 C374 328, 368 334, 360 334 L140 334 C132 334, 126 328, 126 320 Z" fill="url(#leather-wknd)" stroke="#543A24" stroke-width="1.5"/>
+         <line x1="154" y1="158" x2="346" y2="158" stroke="#C49A59" stroke-opacity="0.4" stroke-width="1" stroke-dasharray="4 3"/>
+         <rect x="228" y="182" width="44" height="28" rx="5" fill="url(#baggold-wknd)"/>
+  <text x="250" y="294" text-anchor="middle" font-family="Georgia, serif" font-size="14" font-weight="700" fill="#F7F0E6" letter-spacing="2.5">HR</text>
+  <text x="250" y="310" text-anchor="middle" font-family="sans-serif" font-size="7" fill="#EED29A" letter-spacing="1.6">HERITAGE TOTE</text>
+</svg>
