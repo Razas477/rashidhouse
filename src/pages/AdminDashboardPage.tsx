@@ -94,7 +94,7 @@ interface AdminDashboardPageProps {
 }
 
 const DEFAULT_PERFUME_IMAGE =
-  '/assets/aistudio/WhatsApp_Image_2026-12-07_at_6.39.15_PM__1__cff3bc6e.jpeg';
+  '/assets/aistudio/image_8f55f7f1.png';
 
 export function AdminDashboardPage({
   firebaseUser,
@@ -203,8 +203,12 @@ export function AdminDashboardPage({
       Object.keys(fsOverview.settings).length > 0 ? fsOverview.settings : fallbackSettings;
     const normalizedSettings = {
       ...activeSettings,
-      campaign_video_url:
-        activeSettings.campaign_video_url || '/assets/aistudio/1796659589322626_35f34a26.mp4',
+      campaign_video_url: (
+        activeSettings.campaign_video_url || '/assets/aistudio/1796802781306369_9e705fe4.mp4'
+      ).replaceAll(
+        '/assets/aistudio/1796659589322626_35f34a26.mp4',
+        '/assets/aistudio/1796802781306369_9e705fe4.mp4'
+      ),
     };
     setData({
       seeded: fsOverview.seeded,
@@ -229,8 +233,12 @@ export function AdminDashboardPage({
     const res = await apiFetch<AdminOverview>('/api/admin/overview', { authKind: 'admin' });
     const normalizedSettings = {
       ...res.settings,
-      campaign_video_url:
-        res.settings.campaign_video_url || '/assets/aistudio/1796659589322626_35f34a26.mp4',
+      campaign_video_url: (
+        res.settings.campaign_video_url || '/assets/aistudio/1796802781306369_9e705fe4.mp4'
+      ).replaceAll(
+        '/assets/aistudio/1796659589322626_35f34a26.mp4',
+        '/assets/aistudio/1796802781306369_9e705fe4.mp4'
+      ),
     };
     setData({ ...res, settings: normalizedSettings });
     setSettingsDraft(normalizedSettings);

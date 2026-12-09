@@ -72,9 +72,9 @@ export function HomePage({
           src="/assets/images/showcase-hero.jpg"
           alt="House of Rashid luxury perfume campaign"
           referrerPolicy="no-referrer"
-          className="absolute inset-0 w-full h-full object-cover object-center opacity-85"
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-75"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#130D0A] via-[#130D0A]/80 to-[#130D0A]/35" />
+        <div className="absolute inset-0 bg-black/30 bg-gradient-to-r from-[#090605]/95 via-[#090605]/75 to-[#090605]/45" />
 
         <div className="relative z-10 max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-7 space-y-6">
@@ -115,12 +115,13 @@ export function HomePage({
               className="group relative w-full max-w-md aspect-[4/3] border border-[#C49A59]/40 bg-[#130D0A] overflow-hidden shadow-2xl text-left"
             >
               <img
-                src="/assets/aistudio/WhatsApp_Image_2026-12-07_at_6.39.15_PM__1__cff3bc6e.jpeg"
+                src="/assets/aistudio/image_8f55f7f1.png"
                 alt="Deep Ember by House of Rashid"
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
               />
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#130D0A] via-[#130D0A]/70 to-transparent p-4 flex items-end justify-between">
+              <div className="absolute inset-0 pointer-events-none bg-black/25 bg-gradient-to-t from-black/85 via-black/20 to-black/20" />
+              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#090605] via-[#090605]/75 to-transparent p-4 flex items-end justify-between">
                 <div>
                   <p className="text-[11px] uppercase tracking-[0.18em] text-[#C49A59]">
                     Flagship Release
@@ -193,9 +194,9 @@ export function HomePage({
               src="/assets/images/showcase-watch-banner.jpg"
               alt="Timeless Watches"
               referrerPolicy="no-referrer"
-              className="w-full h-full object-cover opacity-85 transition-transform duration-500 group-hover:scale-105"
+              className="w-full h-full object-cover opacity-80 transition-transform duration-500 group-hover:scale-105"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#130D0A] via-[#130D0A]/75 to-transparent" />
+            <div className="absolute inset-0 bg-black/25 bg-gradient-to-r from-[#090605]/95 via-[#090605]/75 to-black/20" />
             <div className="absolute inset-0 p-7 flex flex-col justify-center items-start text-[#F7F0E6]">
               <h3 className="font-serif text-3xl font-semibold mb-1">Timeless Watches</h3>
               <p className="text-sm text-[#F7F0E6]/80 mb-5">For Every Moment</p>
@@ -219,9 +220,9 @@ export function HomePage({
               src="/assets/images/showcase-bag-banner.jpg"
               alt="Elegant Bags"
               referrerPolicy="no-referrer"
-              className="w-full h-full object-cover opacity-85 transition-transform duration-500 group-hover:scale-105"
+              className="w-full h-full object-cover opacity-80 transition-transform duration-500 group-hover:scale-105"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#130D0A] via-[#130D0A]/75 to-transparent" />
+            <div className="absolute inset-0 bg-black/25 bg-gradient-to-r from-[#090605]/95 via-[#090605]/75 to-black/20" />
             <div className="absolute inset-0 p-7 flex flex-col justify-center items-start text-[#F7F0E6]">
               <h3 className="font-serif text-3xl font-semibold mb-1">Elegant Bags</h3>
               <p className="text-sm text-[#F7F0E6]/80 mb-5">Carry Your Style</p>
@@ -243,12 +244,12 @@ export function HomePage({
           }`}
         >
           <img
-            src="/assets/aistudio/WhatsApp_Image_2026-12-07_at_6.39.15_PM_0f10c382.jpeg"
+            src="/assets/aistudio/image_1e31980a.png"
             alt="Signature Perfumes"
             referrerPolicy="no-referrer"
-            className="w-full h-full object-cover opacity-75 transition-transform duration-500 group-hover:scale-105"
+            className="w-full h-full object-cover opacity-70 transition-transform duration-500 group-hover:scale-105"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#130D0A] via-[#130D0A]/80 to-transparent" />
+          <div className="absolute inset-0 bg-black/30 bg-gradient-to-r from-[#090605]/95 via-[#090605]/80 to-black/25" />
           <div className="absolute inset-0 p-7 sm:p-10 flex flex-col justify-center items-start text-[#F7F0E6]">
             <p className="text-xs tracking-[0.2em] uppercase text-[#C49A59] mb-1">
               Eau de Parfum Collection

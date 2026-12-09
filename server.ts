@@ -345,7 +345,7 @@ function hydrateProducts(rows: Record<string, unknown>[]) {
     return {
       ...row,
       images,
-      primary_image: images[0]?.image_url || '/assets/aistudio/WhatsApp_Image_2026-12-07_at_6.39.15_PM__1__cff3bc6e.jpeg',
+      primary_image: images[0]?.image_url || '/assets/aistudio/image_8f55f7f1.png',
     };
   });
 }
@@ -1150,7 +1150,7 @@ app.post('/api/admin/products', requireAdmin, (req, res) => {
     );
 
   const productId = Number(result.lastInsertRowid);
-  const images = Array.isArray(b.images) && b.images.length > 0 ? b.images : ['/assets/aistudio/WhatsApp_Image_2026-12-07_at_6.39.15_PM__1__cff3bc6e.jpeg'];
+  const images = Array.isArray(b.images) && b.images.length > 0 ? b.images : ['/assets/aistudio/image_8f55f7f1.png'];
   const insertImg = db.prepare('INSERT INTO product_images (product_id, image_url, is_primary, sort_order) VALUES (?, ?, ?, ?)');
   images.forEach((url, idx) => {
     insertImg.run(productId, String(url), idx === 0 ? 1 : 0, idx + 1);

@@ -90,14 +90,37 @@ const REMOVED_SAMPLE_SLUGS = new Set([
   'heritage-taupe-tote',
 ]);
 
+const UPDATED_PERFUME_IMAGES: Record<string, string[]> = {
+  'deep-ember': ['/assets/aistudio/image_8f55f7f1.png'],
+  'sharp-horizon': ['/assets/aistudio/image_1e31980a.png', '/assets/aistudio/image_1f519055.png'],
+  roseveil: ['/assets/aistudio/Modify_box_logo_and_bottle_ff9d2069_d7189d78.jpg'],
+  'prism-dew': ['/assets/aistudio/image_4db1c896.png'],
+  'royal-ridge': ['/assets/aistudio/Apply_sticker_and_change_background_14f14cd5_7a3aae47.jpg'],
+};
+
+const OUTDATED_PERFUME_MARKERS = [
+  'WhatsApp_Image_2026-12-07',
+  'Add_brown_logo_2a740327',
+  'Applying_blue_sticker_on_bottle_c77fae1a',
+  'Modify_box_logo_and_bottle_30bbc25c',
+];
+
 function mapDocToProduct(docId: string, data: Record<string, unknown>): Product {
-  const imageUrls = Array.isArray(data.imageUrls)
+  const slug = String(data.slug || docId);
+  const upgradedGallery = UPDATED_PERFUME_IMAGES[slug];
+  const rawImageUrls = Array.isArray(data.imageUrls)
     ? data.imageUrls.filter((u): u is string => typeof u === 'string' && u.length > 0)
     : [];
-  const primary =
+  const rawPrimary =
     typeof data.primary_image === 'string' && data.primary_image
       ? data.primary_image
-      : imageUrls[0] || '/assets/aistudio/WhatsApp_Image_2026-12-07_at_6.39.15_PM__1__cff3bc6e.jpeg';
+      : rawImageUrls[0] || '/assets/aistudio/image_8f55f7f1.png';
+
+  const hasLegacyPerfumeUrl =
+    OUTDATED_PERFUME_MARKERS.some((m) => rawPrimary.includes(m)) ||
+    rawImageUrls.some((u) => OUTDATED_PERFUME_MARKERS.some((m) => u.includes(m)));
+  const imageUrls = upgradedGallery && hasLegacyPerfumeUrl ? upgradedGallery : rawImageUrls;
+  const primary = upgradedGallery && hasLegacyPerfumeUrl ? upgradedGallery[0] : rawPrimary;
 
   return {
     id: Number(data.numericId) || 1,
@@ -106,7 +129,7 @@ function mapDocToProduct(docId: string, data: Record<string, unknown>): Product 
     category_name: String(data.category_name || 'Perfumes'),
     category_slug: String(data.category_slug || 'perfumes'),
     name: String(data.name || ''),
-    slug: String(data.slug || docId),
+    slug,
     brand: String(data.brand || 'House of Rashid'),
     sku: String(data.sku || 'HR-ITEM'),
     price: Number(data.price) || 0,
@@ -168,6 +191,12 @@ export async function fetchStorefrontFromFirestore(): Promise<{
       const raw = settingsSnap.data();
       for (const [k, v] of Object.entries(raw)) {
         if (typeof v === 'string') settings[k] = v;
+      }
+      if (settings.campaign_video_url) {
+        settings.campaign_video_url = settings.campaign_video_url.replaceAll(
+          '/assets/aistudio/1796659589322626_35f34a26.mp4',
+          '/assets/aistudio/1796802781306369_9e705fe4.mp4'
+        );
       }
     }
   } catch (error) {
@@ -1084,7 +1113,10 @@ export async function seedCatalogToFirestore(payload: {
     ),
     hero_video_url: clampStr(payload.settings.hero_video_url || '', 500),
     campaign_video_url: clampStr(
-      payload.settings.campaign_video_url || '/assets/aistudio/1796659589322626_35f34a26.mp4',
+      (payload.settings.campaign_video_url || '/assets/aistudio/1796802781306369_9e705fe4.mp4').replaceAll(
+        '/assets/aistudio/1796659589322626_35f34a26.mp4',
+        '/assets/aistudio/1796802781306369_9e705fe4.mp4'
+      ),
       4000
     ),
     updatedAt: serverTimestamp(),
@@ -1099,7 +1131,7 @@ export async function seedCatalogToFirestore(payload: {
             name: 'Perfumes',
             slug: 'perfumes',
             description: 'Extrait and Eau de Parfum creations crafted around rare oud and damask rose.',
-            banner_image: '/assets/aistudio/WhatsApp_Image_2026-12-07_at_6.39.15_PM_0f10c382.jpeg',
+            banner_image: '/assets/aistudio/image_1e31980a.png',
             display_order: 1,
           },
           {
@@ -1153,7 +1185,12 @@ export async function seedCatalogToFirestore(payload: {
         : [clampStr(prod.primary_image, 500)];
     const existingData = existingProdMap.get(prodSlug);
     if (existingData) {
-      if (prod.category_slug === 'watches' && Number(existingData.price || 0) >= 20000) {
+      const existingPrimary = String(existingData.primary_image || '');
+      const needsWatchCap = prod.category_slug === 'watches' && Number(existingData.price || 0) >= 20000;
+      const needsPerfumePhotoUpgrade =
+        Boolean(UPDATED_PERFUME_IMAGES[prodSlug]) &&
+        OUTDATED_PERFUME_MARKERS.some((m) => existingPrimary.includes(m));
+      if (needsWatchCap || needsPerfumePhotoUpgrade) {
         batch.update(doc(db, 'products', prodSlug), {
           price: Number(prod.price),
           old_price: prod.old_price ?? null,
@@ -1273,7 +1310,7 @@ export async function saveProductInFirestore(params: {
   const urls =
     params.images.length > 0
       ? params.images.map((u) => clampStr(u, 500)).filter(Boolean).slice(0, 8)
-      : ['/assets/aistudio/WhatsApp_Image_2026-12-07_at_6.39.15_PM__1__cff3bc6e.jpeg'];
+      : ['/assets/aistudio/image_8f55f7f1.png'];
   const cleanVideoUrl = clampStr(params.video_url || '', 500);
 
   try {

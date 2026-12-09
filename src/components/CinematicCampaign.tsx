@@ -3,14 +3,18 @@ import { ChevronLeft, ChevronRight, Volume2, VolumeX } from 'lucide-react';
 import { buildEmbedSrc, parseCampaignVideos } from '../lib/media';
 import { BrandMonogram } from './BrandLogo';
 
-export const DEFAULT_CAMPAIGN_VIDEO_URL = '/assets/aistudio/1796659589322626_35f34a26.mp4';
+export const DEFAULT_CAMPAIGN_VIDEO_URL = '/assets/aistudio/1796802781306369_9e705fe4.mp4';
+const LEGACY_CAMPAIGN_VIDEO_URL = '/assets/aistudio/1796659589322626_35f34a26.mp4';
 
 interface CinematicCampaignProps {
   videoUrl?: string;
 }
 
 export function CinematicCampaign({ videoUrl }: CinematicCampaignProps) {
-  const configured = parseCampaignVideos(videoUrl);
+  const normalizedUrl = videoUrl
+    ? videoUrl.replaceAll(LEGACY_CAMPAIGN_VIDEO_URL, DEFAULT_CAMPAIGN_VIDEO_URL)
+    : undefined;
+  const configured = parseCampaignVideos(normalizedUrl);
   const videos =
     configured.length > 0 ? configured : parseCampaignVideos(DEFAULT_CAMPAIGN_VIDEO_URL);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -83,6 +87,12 @@ export function CinematicCampaign({ videoUrl }: CinematicCampaignProps) {
           className="w-full h-full border-0 bg-black"
         />
       )}
+
+      {/* Subtle black shade & vignette overlay */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 z-[5] pointer-events-none bg-black/30 bg-gradient-to-t from-black/55 via-black/15 to-black/35"
+      />
 
       {/* Corner HR Logo Watermark */}
       <div
