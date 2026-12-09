@@ -12,6 +12,12 @@ import {
   toggleFirestoreWishlistItem,
   upsertFirestoreCartItem,
 } from './lib/firebaseStore';
+import {
+  DEFAULT_CATEGORIES,
+  DEFAULT_PRODUCTS,
+  DEFAULT_REVIEWS,
+  DEFAULT_SETTINGS,
+} from './data/catalog';
 import { Navbar } from './components/Navbar';
 import { CartDrawer } from './components/CartDrawer';
 import { Footer } from './components/Footer';
@@ -57,49 +63,144 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  async function refreshBootstrap() {
-    const fsData = await fetchStorefrontFromFirestore();
-    if (fsData.seeded && fsData.products.length > 0) {
-      let mergedProducts = fsData.products;
-      try {
-        const apiProdRes = await apiFetch<{ products: Product[] }>('/api/products');
-        const existingSlugs = new Set(fsData.products.map((p) => p.slug));
-        const unseededNewItems = apiProdRes.products.filter(
-          (p) => p.id >= 17 && !existingSlugs.has(p.slug)
-        );
-        if (unseededNewItems.length > 0) {
-          mergedProducts = [...fsData.products, ...unseededNewItems];
+  function normalizeCatalogWatches(list: Product[]): Product[] {
+    const bySlug = new Map(DEFAULT_PRODUCTS.map((p) => [p.slug, p]));
+    return list.map((p) => {
+      if (p.category_slug === 'watches' && p.price >= 20000) {
+        const bundled = bySlug.get(p.slug);
+        if (bundled) {
+          return {
+            ...p,
+            price: bundled.price,
+            old_price: bundled.old_price,
+            discount_percent: bundled.discount_percent,
+          };
         }
-      } catch {
-        // Ignore fallback merge failure if server catalog endpoint is unavailable
+        return { ...p, price: 18999 };
       }
+      return p;
+    });
+  }
+
+  function readLocalCart(fee = Number(settings.shipping_fee_pkr || 0)): CartState {
+    try {
+      const raw = window.localStorage.getItem('hr_local_cart_v1');
+      const entries = raw ? (JSON.parse(raw) as Array<{ product_id: number; quantity: number }>) : [];
+      const catalog = allProducts.length > 0 ? allProducts : DEFAULT_PRODUCTS;
+      const items = entries
+        .map((e) => {
+          const prod = catalog.find((p) => p.id === e.product_id);
+          if (!prod) return null;
+          return {
+            id: prod.id,
+            product_id: prod.id,
+            quantity: Math.max(1, Math.min(20, Number(e.quantity) || 1)),
+            name: prod.name,
+            slug: prod.slug,
+            price: prod.price,
+            old_price: prod.old_price,
+            stock: prod.stock,
+            category_name: prod.category_name,
+            image_url: prod.primary_image,
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
+      const subtotal = items.reduce((s, i) => s + i.price * i.quantity, 0);
+      const count = items.reduce((s, i) => s + i.quantity, 0);
+      const effectiveShipping = items.length > 0 ? fee : 0;
+      return { items, subtotal, shipping_fee: effectiveShipping, total: subtotal + effectiveShipping, count };
+    } catch {
+      return { items: [], subtotal: 0, shipping_fee: 0, total: 0, count: 0 };
+    }
+  }
+
+  function writeLocalCart(entries: Array<{ product_id: number; quantity: number }>, fee = Number(settings.shipping_fee_pkr || 0)): CartState {
+    try {
+      window.localStorage.setItem('hr_local_cart_v1', JSON.stringify(entries));
+    } catch {
+      // Ignore storage quota errors
+    }
+    return readLocalCart(fee);
+  }
+
+  function readLocalWishlist(): number[] {
+    try {
+      const raw = window.localStorage.getItem('hr_local_wishlist_v1');
+      const ids = raw ? (JSON.parse(raw) as number[]) : [];
+      return Array.isArray(ids) ? ids.filter((n) => typeof n === 'number') : [];
+    } catch {
+      return [];
+    }
+  }
+
+  async function refreshBootstrap() {
+    let fsData: Awaited<ReturnType<typeof fetchStorefrontFromFirestore>> = {
+      seeded: false,
+      settings: {},
+      categories: [],
+      products: [],
+      reviews: [],
+    };
+    try {
+      fsData = await fetchStorefrontFromFirestore();
+    } catch {
+      // Fall back cleanly to static/Express catalog if Firestore is unreachable
+    }
+
+    let apiProducts: Product[] = [];
+    try {
+      const apiProdRes = await apiFetch<{ products: Product[] }>('/api/products');
+      if (Array.isArray(apiProdRes.products) && apiProdRes.products.length > 0) {
+        apiProducts = apiProdRes.products;
+      }
+    } catch {
+      // No Express server on static Vercel builds — fall back to DEFAULT_PRODUCTS
+    }
+    const authoritativeProducts = apiProducts.length > 0 ? apiProducts : DEFAULT_PRODUCTS;
+
+    if (fsData.seeded && fsData.products.length > 0) {
+      const existingSlugs = new Set(fsData.products.map((p) => p.slug));
+      const unseededNewItems = authoritativeProducts.filter(
+        (p) => p.id >= 17 && !existingSlugs.has(p.slug)
+      );
+      const mergedProducts = normalizeCatalogWatches(
+        unseededNewItems.length > 0 ? [...fsData.products, ...unseededNewItems] : fsData.products
+      );
       setFirestoreSeeded(true);
-      setSettings(fsData.settings);
-      setCategories(fsData.categories);
+      setSettings({ ...DEFAULT_SETTINGS, ...fsData.settings });
+      setCategories(fsData.categories.length > 0 ? fsData.categories : DEFAULT_CATEGORIES);
       setAllProducts(mergedProducts);
       setBestSellers(mergedProducts.filter((p) => p.is_best_seller === 1).slice(0, 6));
       setFeaturedProducts(mergedProducts.filter((p) => p.featured === 1));
-      setReviews(fsData.reviews);
+      setReviews(fsData.reviews.length > 0 ? fsData.reviews : DEFAULT_REVIEWS);
       return;
     }
 
     setFirestoreSeeded(false);
-    const [data, prodRes] = await Promise.all([
-      apiFetch<{
+    try {
+      const data = await apiFetch<{
         settings: Record<string, string>;
         categories?: Category[];
         bestSellers: Product[];
         featuredProducts: Product[];
         reviews: Review[];
-      }>('/api/storefront/bootstrap'),
-      apiFetch<{ products: Product[] }>('/api/products'),
-    ]);
-    setSettings({ ...data.settings, ...fsData.settings });
-    if (data.categories) setCategories(data.categories);
-    setAllProducts(prodRes.products);
-    setBestSellers(data.bestSellers);
-    setFeaturedProducts(data.featuredProducts);
-    setReviews(data.reviews);
+      }>('/api/storefront/bootstrap');
+      const productsList = normalizeCatalogWatches(authoritativeProducts);
+      setSettings({ ...DEFAULT_SETTINGS, ...data.settings, ...fsData.settings });
+      setCategories(data.categories && data.categories.length > 0 ? data.categories : DEFAULT_CATEGORIES);
+      setAllProducts(productsList);
+      setBestSellers(data.bestSellers);
+      setFeaturedProducts(data.featuredProducts);
+      setReviews(data.reviews);
+    } catch {
+      const productsList = normalizeCatalogWatches(authoritativeProducts);
+      setSettings({ ...DEFAULT_SETTINGS, ...fsData.settings });
+      setCategories(DEFAULT_CATEGORIES);
+      setAllProducts(productsList);
+      setBestSellers(productsList.filter((p) => p.is_best_seller === 1).slice(0, 6));
+      setFeaturedProducts(productsList.filter((p) => p.featured === 1));
+      setReviews(DEFAULT_REVIEWS);
+    }
   }
 
   async function refreshCart(activeUser = firebaseUser, isSeeded = firestoreSeeded, fee = Number(settings.shipping_fee_pkr || 0)) {
@@ -108,8 +209,12 @@ export default function App() {
       setCart(fsCart);
       return;
     }
-    const data = await apiFetch<CartState>('/api/cart');
-    setCart(data);
+    try {
+      const data = await apiFetch<CartState>('/api/cart');
+      setCart(data);
+    } catch {
+      setCart(readLocalCart(fee));
+    }
   }
 
   async function refreshWishlist(activeUser = firebaseUser, isSeeded = firestoreSeeded) {
@@ -118,8 +223,12 @@ export default function App() {
       setWishlistedIds(fsWish.productIds);
       return;
     }
-    const data = await apiFetch<{ items: Product[] }>('/api/wishlist');
-    setWishlistedIds(data.items.map((p) => p.id));
+    try {
+      const data = await apiFetch<{ items: Product[] }>('/api/wishlist');
+      setWishlistedIds(data.items.map((p) => p.id));
+    } catch {
+      setWishlistedIds(readLocalWishlist());
+    }
   }
 
   useEffect(() => {
@@ -157,11 +266,22 @@ export default function App() {
         return;
       }
     }
-    const updated = await apiFetch<CartState>('/api/cart', {
-      method: 'POST',
-      body: JSON.stringify({ product_id: productId, quantity }),
-    });
-    setCart(updated);
+    try {
+      const updated = await apiFetch<CartState>('/api/cart', {
+        method: 'POST',
+        body: JSON.stringify({ product_id: productId, quantity }),
+      });
+      setCart(updated);
+    } catch {
+      const cur = readLocalCart().items.map((i) => ({ product_id: i.product_id, quantity: i.quantity }));
+      const idx = cur.findIndex((i) => i.product_id === productId);
+      if (idx >= 0) {
+        cur[idx].quantity = Math.min(20, cur[idx].quantity + quantity);
+      } else {
+        cur.push({ product_id: productId, quantity });
+      }
+      setCart(writeLocalCart(cur));
+    }
     setCartOpen(true);
     showToast('Added to your shopping bag.');
   }
@@ -177,11 +297,22 @@ export default function App() {
         return;
       }
     }
-    const updated = await apiFetch<CartState>(`/api/cart/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ quantity }),
-    });
-    setCart(updated);
+    try {
+      const updated = await apiFetch<CartState>(`/api/cart/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ quantity }),
+      });
+      setCart(updated);
+    } catch {
+      const cur = readLocalCart().items
+        .map((i) =>
+          i.id === id || i.product_id === id
+            ? { product_id: i.product_id, quantity }
+            : { product_id: i.product_id, quantity: i.quantity }
+        )
+        .filter((i) => i.quantity > 0);
+      setCart(writeLocalCart(cur));
+    }
   }
 
   async function handleRemoveCart(id: number) {
@@ -195,8 +326,15 @@ export default function App() {
         return;
       }
     }
-    const updated = await apiFetch<CartState>(`/api/cart/${id}`, { method: 'DELETE' });
-    setCart(updated);
+    try {
+      const updated = await apiFetch<CartState>(`/api/cart/${id}`, { method: 'DELETE' });
+      setCart(updated);
+    } catch {
+      const cur = readLocalCart().items
+        .filter((i) => i.id !== id && i.product_id !== id)
+        .map((i) => ({ product_id: i.product_id, quantity: i.quantity }));
+      setCart(writeLocalCart(cur));
+    }
   }
 
   async function handleToggleWishlist(productId: number) {
@@ -209,14 +347,26 @@ export default function App() {
         return;
       }
     }
-    const res = await apiFetch<{ wishlistedIds: number[] }>('/api/wishlist/toggle', {
-      method: 'POST',
-      body: JSON.stringify({ product_id: productId }),
-    });
-    setWishlistedIds(res.wishlistedIds);
-    showToast(
-      res.wishlistedIds.includes(productId) ? 'Saved to wishlist.' : 'Removed from wishlist.'
-    );
+    try {
+      const res = await apiFetch<{ wishlistedIds: number[] }>('/api/wishlist/toggle', {
+        method: 'POST',
+        body: JSON.stringify({ product_id: productId }),
+      });
+      setWishlistedIds(res.wishlistedIds);
+      showToast(
+        res.wishlistedIds.includes(productId) ? 'Saved to wishlist.' : 'Removed from wishlist.'
+      );
+    } catch {
+      const cur = readLocalWishlist();
+      const next = cur.includes(productId) ? cur.filter((id) => id !== productId) : [...cur, productId];
+      try {
+        window.localStorage.setItem('hr_local_wishlist_v1', JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      setWishlistedIds(next);
+      showToast(next.includes(productId) ? 'Saved to wishlist.' : 'Removed from wishlist.');
+    }
   }
 
   return (

@@ -8,6 +8,7 @@ import {
   fetchProductDetailFromFirestore,
   submitReviewToFirestore,
 } from '../lib/firebaseStore';
+import { getStaticProductDetail } from '../data/catalog';
 import { ProductCard } from '../components/ProductCard';
 
 interface ProductDetailPageProps {
@@ -44,26 +45,40 @@ export function ProductDetailPage({
 
   async function loadProduct() {
     if (firestoreSeeded) {
-      const fsDetail = await fetchProductDetailFromFirestore(slug);
-      if (fsDetail.product) {
-        setProduct(fsDetail.product);
-        setReviews(fsDetail.reviews);
-        setRelated(fsDetail.related);
-        setActiveImage(fsDetail.product.primary_image);
-        setShowVideo(false);
-        setQuantity(1);
-        return;
+      try {
+        const fsDetail = await fetchProductDetailFromFirestore(slug);
+        if (fsDetail.product) {
+          setProduct(fsDetail.product);
+          setReviews(fsDetail.reviews);
+          setRelated(fsDetail.related);
+          setActiveImage(fsDetail.product.primary_image);
+          setShowVideo(false);
+          setQuantity(1);
+          return;
+        }
+      } catch {
+        // Fall through to Express/static fallback
       }
     }
-    const data = await apiFetch<{ product: Product; reviews: Review[]; related: Product[] }>(
-      `/api/products/${encodeURIComponent(slug)}`
-    );
-    setProduct(data.product);
-    setReviews(data.reviews);
-    setRelated(data.related);
-    setActiveImage(data.product.primary_image);
-    setShowVideo(false);
-    setQuantity(1);
+    try {
+      const data = await apiFetch<{ product: Product; reviews: Review[]; related: Product[] }>(
+        `/api/products/${encodeURIComponent(slug)}`
+      );
+      setProduct(data.product);
+      setReviews(data.reviews);
+      setRelated(data.related);
+      setActiveImage(data.product.primary_image);
+      setShowVideo(false);
+      setQuantity(1);
+    } catch {
+      const fallback = getStaticProductDetail(slug);
+      setProduct(fallback.product);
+      setReviews(fallback.reviews);
+      setRelated(fallback.related);
+      setActiveImage(fallback.product?.primary_image || '');
+      setShowVideo(false);
+      setQuantity(1);
+    }
   }
 
   useEffect(() => {

@@ -41,6 +41,12 @@ import {
   seedCatalogToFirestore,
   updateOrderStatusInFirestore,
 } from '../lib/firebaseStore';
+import {
+  DEFAULT_CATEGORIES,
+  DEFAULT_PRODUCTS,
+  DEFAULT_REVIEWS,
+  DEFAULT_SETTINGS,
+} from '../data/catalog';
 
 interface AdminOverview {
   seeded?: boolean;
@@ -287,20 +293,34 @@ export function AdminDashboardPage({
     setSeeding(true);
     setNotice('');
     try {
-      const [bootRes, prodRes] = await Promise.all([
-        apiFetch<{
-          settings: Record<string, string>;
-          categories?: Category[];
-          reviews: Review[];
-        }>('/api/storefront/bootstrap'),
-        apiFetch<{ products: Product[] }>('/api/products'),
-      ]);
+      let bootSettings = DEFAULT_SETTINGS;
+      let bootCategories = DEFAULT_CATEGORIES;
+      let bootProducts = DEFAULT_PRODUCTS;
+      let bootReviews = DEFAULT_REVIEWS;
+
+      try {
+        const [bootRes, prodRes] = await Promise.all([
+          apiFetch<{
+            settings: Record<string, string>;
+            categories?: Category[];
+            reviews: Review[];
+          }>('/api/storefront/bootstrap'),
+          apiFetch<{ products: Product[] }>('/api/products'),
+        ]);
+        if (bootRes.settings) bootSettings = bootRes.settings;
+        if (bootRes.categories && bootRes.categories.length > 0) bootCategories = bootRes.categories;
+        if (prodRes.products && prodRes.products.length > 0) bootProducts = prodRes.products;
+        if (bootRes.reviews && bootRes.reviews.length > 0) bootReviews = bootRes.reviews;
+      } catch {
+        // Static hosting (Vercel) falls back to bundled catalog constants
+      }
+
       await seedCatalogToFirestore({
         uid: firebaseUser.uid,
-        settings: Object.keys(fallbackSettings).length > 0 ? fallbackSettings : bootRes.settings,
-        categories: bootRes.categories && bootRes.categories.length > 0 ? bootRes.categories : fallbackCategories,
-        products: prodRes.products.length > 0 ? prodRes.products : fallbackProducts,
-        reviews: bootRes.reviews.length > 0 ? bootRes.reviews : fallbackReviews,
+        settings: Object.keys(fallbackSettings).length > 0 ? fallbackSettings : bootSettings,
+        categories: bootCategories.length > 0 ? bootCategories : fallbackCategories,
+        products: bootProducts.length > 0 ? bootProducts : fallbackProducts,
+        reviews: bootReviews.length > 0 ? bootReviews : fallbackReviews,
       });
       await loadFirestoreOverview();
       await onSettingsChanged();

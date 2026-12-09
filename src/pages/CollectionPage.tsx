@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { AppRoute, Product } from '../types';
 import { apiFetch } from '../lib/api';
 import { fetchProductsFromFirestore } from '../lib/firebaseStore';
+import { DEFAULT_PRODUCTS, queryStaticCatalog } from '../data/catalog';
 import { ProductCard } from '../components/ProductCard';
 
 interface CollectionPageProps {
@@ -72,19 +73,28 @@ export function CollectionPage({
       setLoading(true);
       let loadedProducts: Product[] = [];
 
+      const filterOpts = {
+        category: categorySlug,
+        gender: gender || undefined,
+        brand: brand || undefined,
+        fragrance_family: family || undefined,
+        watch_style: watchStyle || undefined,
+        bag_type: bagType || undefined,
+        color: color || undefined,
+        min_price: priceRange === 'mid' ? 20000 : priceRange === 'high' ? 60000 : undefined,
+        max_price: priceRange === 'low' ? 20000 : priceRange === 'mid' ? 60000 : undefined,
+        sort,
+      };
+
       if (firestoreSeeded) {
-        loadedProducts = await fetchProductsFromFirestore({
-          category: categorySlug,
-          gender: gender || undefined,
-          brand: brand || undefined,
-          fragrance_family: family || undefined,
-          watch_style: watchStyle || undefined,
-          bag_type: bagType || undefined,
-          color: color || undefined,
-          min_price: priceRange === 'mid' ? 20000 : priceRange === 'high' ? 60000 : undefined,
-          max_price: priceRange === 'low' ? 20000 : priceRange === 'mid' ? 60000 : undefined,
-          sort,
-        });
+        try {
+          loadedProducts = await fetchProductsFromFirestore(filterOpts);
+        } catch {
+          loadedProducts = [];
+        }
+
+        const existingSlugs = new Set(loadedProducts.map((p) => p.slug));
+        let extraProducts: Product[] = [];
         try {
           const params = new URLSearchParams({ category: categorySlug, sort });
           if (gender) params.set('gender', gender);
@@ -101,33 +111,57 @@ export function CollectionPage({
           if (priceRange === 'high') params.set('min_price', '60000');
 
           const apiData = await apiFetch<{ products: Product[] }>(`/api/products?${params.toString()}`);
-          const existingSlugs = new Set(loadedProducts.map((p) => p.slug));
-          const unseededNew = apiData.products.filter(
-            (p) => p.id >= 17 && !existingSlugs.has(p.slug)
-          );
-          if (unseededNew.length > 0) {
-            loadedProducts = [...loadedProducts, ...unseededNew];
-          }
+          extraProducts = apiData.products;
         } catch {
-          // Ignore fallback merge failure
+          extraProducts = queryStaticCatalog(filterOpts);
+        }
+
+        const unseededNew = extraProducts.filter(
+          (p) => p.id >= 17 && !existingSlugs.has(p.slug)
+        );
+        if (unseededNew.length > 0) {
+          loadedProducts = [...loadedProducts, ...unseededNew];
+        }
+        const bySlug = new Map(DEFAULT_PRODUCTS.map((p) => [p.slug, p]));
+        loadedProducts = loadedProducts.map((p) => {
+          if (p.category_slug === 'watches' && p.price >= 20000) {
+            const bundled = bySlug.get(p.slug);
+            return bundled
+              ? { ...p, price: bundled.price, old_price: bundled.old_price, discount_percent: bundled.discount_percent }
+              : { ...p, price: 18999 };
+          }
+          return p;
+        });
+        if (sort === 'price_asc') {
+          loadedProducts.sort((a, b) => a.price - b.price);
+        } else if (sort === 'price_desc') {
+          loadedProducts.sort((a, b) => b.price - a.price);
+        } else if (sort === 'newest') {
+          loadedProducts.sort((a, b) => b.is_new_arrival - a.is_new_arrival || b.id - a.id);
+        } else {
+          loadedProducts.sort((a, b) => b.is_best_seller - a.is_best_seller || b.rating_avg - a.rating_avg || a.id - b.id);
         }
       } else {
-        const params = new URLSearchParams({ category: categorySlug, sort });
-        if (gender) params.set('gender', gender);
-        if (brand) params.set('brand', brand);
-        if (family) params.set('fragrance_family', family);
-        if (watchStyle) params.set('watch_style', watchStyle);
-        if (bagType) params.set('bag_type', bagType);
-        if (color) params.set('color', color);
-        if (priceRange === 'low') params.set('max_price', '20000');
-        if (priceRange === 'mid') {
-          params.set('min_price', '20000');
-          params.set('max_price', '60000');
-        }
-        if (priceRange === 'high') params.set('min_price', '60000');
+        try {
+          const params = new URLSearchParams({ category: categorySlug, sort });
+          if (gender) params.set('gender', gender);
+          if (brand) params.set('brand', brand);
+          if (family) params.set('fragrance_family', family);
+          if (watchStyle) params.set('watch_style', watchStyle);
+          if (bagType) params.set('bag_type', bagType);
+          if (color) params.set('color', color);
+          if (priceRange === 'low') params.set('max_price', '20000');
+          if (priceRange === 'mid') {
+            params.set('min_price', '20000');
+            params.set('max_price', '60000');
+          }
+          if (priceRange === 'high') params.set('min_price', '60000');
 
-        const data = await apiFetch<{ products: Product[] }>(`/api/products?${params.toString()}`);
-        loadedProducts = data.products;
+          const data = await apiFetch<{ products: Product[] }>(`/api/products?${params.toString()}`);
+          loadedProducts = data.products;
+        } catch {
+          loadedProducts = queryStaticCatalog(filterOpts);
+        }
       }
 
       if (!ignore) {
