@@ -122,16 +122,6 @@ export function CollectionPage({
         if (unseededNew.length > 0) {
           loadedProducts = [...loadedProducts, ...unseededNew];
         }
-        const bySlug = new Map(DEFAULT_PRODUCTS.map((p) => [p.slug, p]));
-        loadedProducts = loadedProducts.map((p) => {
-          if (p.category_slug === 'watches' && p.price >= 20000) {
-            const bundled = bySlug.get(p.slug);
-            return bundled
-              ? { ...p, price: bundled.price, old_price: bundled.old_price, discount_percent: bundled.discount_percent }
-              : { ...p, price: 18999 };
-          }
-          return p;
-        });
         if (sort === 'price_asc') {
           loadedProducts.sort((a, b) => a.price - b.price);
         } else if (sort === 'price_desc') {

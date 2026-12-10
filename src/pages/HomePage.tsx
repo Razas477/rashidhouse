@@ -3,6 +3,7 @@ import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play, Star } from 'lucide
 import type { AppRoute, Product, Review } from '../types';
 import { ProductCard } from '../components/ProductCard';
 import { CinematicCampaign } from '../components/CinematicCampaign';
+import { HeroBannerSlider } from '../components/HeroBannerSlider';
 
 interface HomePageProps {
   settings: Record<string, string>;
@@ -66,76 +67,8 @@ export function HomePage({
 
   return (
     <div>
-      {/* Hero Section */}
-      <section className="relative bg-[#130D0A] text-[#F7F0E6] overflow-hidden border-b border-[#C49A59]/25">
-        <img
-          src="/assets/images/showcase-hero.jpg"
-          alt="House of Rashid luxury perfume campaign"
-          referrerPolicy="no-referrer"
-          className="absolute inset-0 w-full h-full object-cover object-center opacity-75"
-        />
-        <div className="absolute inset-0 bg-black/30 bg-gradient-to-r from-[#090605]/95 via-[#090605]/75 to-[#090605]/45" />
-
-        <div className="relative z-10 max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div className="lg:col-span-7 space-y-6">
-            <p className="text-xs tracking-[0.24em] uppercase text-[#C49A59]">
-              House of Rashid · Signature Atelier
-            </p>
-            <h1 className="font-['Playfair_Display',serif] text-4xl sm:text-5xl lg:text-6xl font-bold italic no-underline leading-[1.08] text-[#F7F0E6] [text-wrap:balance]">
-              {settings.hero_headline || 'Discover the Art of Fragrance'}
-            </h1>
-            <p className="text-base sm:text-lg text-[#F7F0E6]/85 leading-relaxed max-w-xl">
-              {settings.hero_subtitle || 'Premium Perfumes. Timeless Elegance.'}
-            </p>
-
-            <div className="flex flex-wrap items-center gap-4 pt-2">
-              <button
-                type="button"
-                onClick={() => navigate({ page: 'perfumes' })}
-                className="px-7 py-3.5 bg-[#9d7439] text-[#130D0A] text-xs font-semibold uppercase tracking-[0.16em] hover:bg-[#DFBA7C] transition-colors inline-flex items-center gap-2 whitespace-nowrap"
-              >
-                <span className="font-['Arial',sans-serif] font-bold">Shop Perfumes</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate({ page: 'watches' })}
-                className="px-7 py-3.5 border border-[#F7F0E6]/40 text-[#F7F0E6] text-xs font-semibold uppercase tracking-[0.16em] hover:border-[#C49A59] hover:text-[#C49A59] transition-colors whitespace-nowrap"
-              >
-                Discover Our Collection
-              </button>
-            </div>
-          </div>
-
-          {/* Right Foreground Bottle Showcase featuring real House of Rashid flacons */}
-          <div className="lg:col-span-5 flex justify-center lg:justify-end">
-            <button
-              type="button"
-              onClick={() => navigate({ page: 'product', slug: 'deep-ember' })}
-              className="group relative w-full max-w-md aspect-[4/3] border border-[#C49A59]/40 bg-[#130D0A] overflow-hidden shadow-2xl text-left"
-            >
-              <img
-                src="/assets/aistudio/image_8f55f7f1.png"
-                alt="Deep Ember by House of Rashid"
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-              />
-              <div className="absolute inset-0 pointer-events-none bg-black/25 bg-gradient-to-t from-black/85 via-black/20 to-black/20" />
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#090605] via-[#090605]/75 to-transparent p-4 flex items-end justify-between">
-                <div>
-                  <p className="text-[11px] uppercase tracking-[0.18em] text-[#C49A59]">
-                    Flagship Release
-                  </p>
-                  <p className="font-serif text-lg text-[#F7F0E6]">Deep Ember Extrait</p>
-                </div>
-                <span className="text-xs text-[#C49A59] group-hover:translate-x-1 transition-transform">
-                  Explore →
-                </span>
-              </div>
-            </button>
-          </div>
-        </div>
-      </section>
+      {/* Top Hero Banner Slider */}
+      <HeroBannerSlider navigate={navigate} />
 
       {/* Our Best Sellers (Continuous Left-to-Right Product Runway) */}
       <section className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-16">

@@ -1,3 +1,6 @@
+import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
+import { storage } from '../firebase';
+
 const CART_KEY_NAME = 'hr_cart_session_id';
 
 function getCartSessionId(): string {
@@ -60,6 +63,62 @@ export async function apiFetch<T>(
   return data as T;
 }
 
+const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
+
+async function uploadToFirebaseStorage(
+  file: File,
+  onProgress?: (percent: number) => void
+): Promise<{ url: string; mediaType: 'image' | 'video' }> {
+  const isVideo =
+    file.type.startsWith('video/') ||
+    /\.(mp4|m4v|webm|mov|ogv|mkv)$/i.test(file.name);
+  const maxBytes = isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
+  if (file.size > maxBytes) {
+    throw new Error(
+      `File exceeds maximum size (${Math.round(maxBytes / (1024 * 1024))}MB).`
+    );
+  }
+
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '-').slice(0, 60) || 'media';
+  const folder = isVideo ? 'catalog-videos' : 'catalog-images';
+  const storageRef = ref(storage, `${folder}/${Date.now()}-${safeName}`);
+
+  return new Promise((resolve, reject) => {
+    const task = uploadBytesResumable(storageRef, file, {
+      contentType: file.type || (isVideo ? 'video/mp4' : 'image/jpeg'),
+    });
+    task.on(
+      'state_changed',
+      (snap) => {
+        if (onProgress && snap.totalBytes > 0) {
+          onProgress(Math.round((snap.bytesTransferred / snap.totalBytes) * 100));
+        }
+      },
+      (err) => {
+        const msg = err?.message || 'Firebase Storage upload failed.';
+        if (msg.includes('storage/unauthorized') || msg.includes('404') || msg.includes('retry-limit')) {
+          reject(
+            new Error(
+              'Video file upload requires Express server or Firebase Storage rules. You can also paste a YouTube / Google Drive / MP4 link to save directly to Firebase.'
+            )
+          );
+          return;
+        }
+        reject(new Error(msg));
+      },
+      async () => {
+        try {
+          const url = await getDownloadURL(task.snapshot.ref);
+          resolve({ url, mediaType: isVideo ? 'video' : 'image' });
+        } catch (err) {
+          reject(err instanceof Error ? err : new Error('Could not get uploaded video URL.'));
+        }
+      }
+    );
+  });
+}
+
 export async function uploadMediaFile(
   file: File,
   firebaseIdToken?: string | null,
@@ -105,6 +164,14 @@ export async function uploadMediaFile(
       parsed = JSON.parse(rawText) as Record<string, unknown>;
     } catch {
       parsed = {};
+    }
+
+    // On static Vercel deployments without Express /api/admin/upload-chunk, fall back to Firebase Storage
+    if (
+      index === 0 &&
+      (res.status === 404 || res.status === 405 || (res.ok && !parsed.url && parsed.complete === undefined))
+    ) {
+      return uploadToFirebaseStorage(file, onProgress);
     }
 
     if (!res.ok) {

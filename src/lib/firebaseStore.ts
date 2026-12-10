@@ -88,6 +88,9 @@ const REMOVED_SAMPLE_SLUGS = new Set([
   'velvet-noir-shoulder-bag',
   'royal-envelope-clutch',
   'heritage-taupe-tote',
+  'sveston-pulsate-obsidian-steel',
+  'ebony-gold-ceramic-watch',
+  'matte-noir-arabic-watch',
 ]);
 
 const UPDATED_PERFUME_IMAGES: Record<string, string[]> = {
@@ -104,6 +107,58 @@ const OUTDATED_PERFUME_MARKERS = [
   'Applying_blue_sticker_on_bottle_c77fae1a',
   'Modify_box_logo_and_bottle_30bbc25c',
 ];
+
+const LEGACY_CATALOG_PRICE_UPGRADES: Record<
+  string,
+  {
+    legacyPrices: number[];
+    legacyDiscount?: number;
+    capAbove20k?: boolean;
+    price: number;
+    old_price: number;
+    discount_percent: number;
+  }
+> = {
+  'deep-ember': { legacyPrices: [19999], capAbove20k: false, price: 5499, old_price: 6874, discount_percent: 20 },
+  'sharp-horizon': { legacyPrices: [18999], capAbove20k: false, price: 5999, old_price: 7499, discount_percent: 20 },
+  roseveil: { legacyPrices: [17999], capAbove20k: false, price: 4999, old_price: 6023, discount_percent: 17 },
+  'prism-dew': { legacyPrices: [16999], capAbove20k: false, price: 4499, old_price: 5293, discount_percent: 15 },
+  'royal-ridge': { legacyPrices: [19499], capAbove20k: false, price: 5199, old_price: 6264, discount_percent: 17 },
+  'azure-integrated-steel-watch': { legacyPrices: [14999], legacyDiscount: 19, capAbove20k: true, price: 14999, old_price: 17650, discount_percent: 15 },
+  'rolex-datejust-champagne-diamond-two-tone': { legacyPrices: [17999, 18999], capAbove20k: true, price: 8500, old_price: 10000, discount_percent: 15 },
+  'rolex-day-date-silver-roman-two-tone': { legacyPrices: [18499, 18999], capAbove20k: true, price: 7200, old_price: 8000, discount_percent: 10 },
+  'fitron-ceramic-square-black-gold': { legacyPrices: [11999], capAbove20k: true, price: 12500, old_price: 15060, discount_percent: 17 },
+  'rado-quartz-oval-gold-honeycomb': { legacyPrices: [15499], capAbove20k: true, price: 5500, old_price: 6470, discount_percent: 15 },
+  'rado-quartz-white-wave-crystal-two-tone': { legacyPrices: [16499], capAbove20k: true, price: 6000, old_price: 7140, discount_percent: 16 },
+  'universe-point-navy-silicone-edition': { legacyPrices: [8499], capAbove20k: true, price: 5000, old_price: 5880, discount_percent: 15 },
+  'rolex-day-date-blue-baton-two-tone': { legacyPrices: [17499], capAbove20k: true, price: 5500, old_price: 6250, discount_percent: 12 },
+  'rolex-datejust-royal-blue-diamond-two-tone': { legacyPrices: [17999], capAbove20k: true, price: 8500, old_price: 10000, discount_percent: 15 },
+  'rolex-day-date-black-diamond-steel': { legacyPrices: [16999], capAbove20k: true, price: 6000, old_price: 7060, discount_percent: 15 },
+  'rolex-day-date-classic-all-gold': { legacyPrices: [18999], capAbove20k: true, price: 7000, old_price: 8330, discount_percent: 16 },
+  'rolex-datejust-cream-tapestry-steel': { legacyPrices: [15999], capAbove20k: true, price: 5500, old_price: 6250, discount_percent: 12 },
+  'lookworld-quartz-gold-mosaic-tank': { legacyPrices: [10999], capAbove20k: true, price: 8000, old_price: 9520, discount_percent: 16 },
+  'universe-point-champagne-tan-strap': { legacyPrices: [8999], capAbove20k: true, price: 5000, old_price: 5880, discount_percent: 15 },
+  'victoria-royal-dual-crystal-two-tone': { legacyPrices: [12999], capAbove20k: true, price: 9000, old_price: 10980, discount_percent: 18 },
+  'golden-mesh-mother-of-pearl-ladies': { legacyPrices: [11499], capAbove20k: true, price: 6000, old_price: 6980, discount_percent: 14 },
+  'rolex-champagne-diamond-bezel-two-tone': { legacyPrices: [18999], capAbove20k: true, price: 8500, old_price: 10000, discount_percent: 15 },
+  'rado-quartz-full-pave-ruby-two-tone': { legacyPrices: [17499], capAbove20k: true, price: 6500, old_price: 7470, discount_percent: 13 },
+  'rolex-datejust-emerald-green-two-tone': { legacyPrices: [18499], capAbove20k: true, price: 5500, old_price: 6250, discount_percent: 12 },
+  'rolex-day-date-gold-honeycomb-baguette': { legacyPrices: [19499], capAbove20k: true, price: 11000, old_price: 13750, discount_percent: 20 },
+};
+
+function matchesLegacyCatalogPricing(
+  slug: string,
+  rawPrice: number,
+  rawDiscount: number
+): (typeof LEGACY_CATALOG_PRICE_UPGRADES)[string] | null {
+  const upgrade = LEGACY_CATALOG_PRICE_UPGRADES[slug];
+  if (!upgrade) return null;
+  const priceMatch =
+    (upgrade.capAbove20k && rawPrice >= 20000) || upgrade.legacyPrices.includes(rawPrice);
+  const discountMatch =
+    upgrade.legacyDiscount === undefined || rawDiscount === upgrade.legacyDiscount;
+  return priceMatch && discountMatch ? upgrade : null;
+}
 
 function mapDocToProduct(docId: string, data: Record<string, unknown>): Product {
   const slug = String(data.slug || docId);
@@ -122,6 +177,10 @@ function mapDocToProduct(docId: string, data: Record<string, unknown>): Product 
   const imageUrls = upgradedGallery && hasLegacyPerfumeUrl ? upgradedGallery : rawImageUrls;
   const primary = upgradedGallery && hasLegacyPerfumeUrl ? upgradedGallery[0] : rawPrimary;
 
+  const rawPrice = Number(data.price) || 0;
+  const rawDiscount = Number(data.discount_percent) || 0;
+  const pricingUpgrade = matchesLegacyCatalogPricing(slug, rawPrice, rawDiscount);
+
   return {
     id: Number(data.numericId) || 1,
     docId,
@@ -132,9 +191,13 @@ function mapDocToProduct(docId: string, data: Record<string, unknown>): Product 
     slug,
     brand: String(data.brand || 'House of Rashid'),
     sku: String(data.sku || 'HR-ITEM'),
-    price: Number(data.price) || 0,
-    old_price: data.old_price == null ? null : Number(data.old_price),
-    discount_percent: Number(data.discount_percent) || 0,
+    price: pricingUpgrade ? pricingUpgrade.price : rawPrice,
+    old_price: pricingUpgrade
+      ? pricingUpgrade.old_price
+      : data.old_price == null
+        ? null
+        : Number(data.old_price),
+    discount_percent: pricingUpgrade ? pricingUpgrade.discount_percent : rawDiscount,
     stock: Number(data.stock) || 0,
     gender: (data.gender as 'Men' | 'Women' | 'Unisex') || 'Unisex',
     sub_collection: String(data.sub_collection || ''),
@@ -351,6 +414,9 @@ export async function fetchProductDetailFromFirestore(slug: string): Promise<{
   related: Product[];
 }> {
   const cleanSlug = toSafeSlug(slug);
+  if (REMOVED_SAMPLE_SLUGS.has(cleanSlug)) {
+    return { product: null, reviews: [], related: [] };
+  }
   const path = `products/${cleanSlug}`;
   let product: Product | null = null;
   try {
@@ -1186,20 +1252,28 @@ export async function seedCatalogToFirestore(payload: {
     const existingData = existingProdMap.get(prodSlug);
     if (existingData) {
       const existingPrimary = String(existingData.primary_image || '');
-      const needsWatchCap = prod.category_slug === 'watches' && Number(existingData.price || 0) >= 20000;
       const needsPerfumePhotoUpgrade =
         Boolean(UPDATED_PERFUME_IMAGES[prodSlug]) &&
         OUTDATED_PERFUME_MARKERS.some((m) => existingPrimary.includes(m));
-      if (needsWatchCap || needsPerfumePhotoUpgrade) {
-        batch.update(doc(db, 'products', prodSlug), {
-          price: Number(prod.price),
-          old_price: prod.old_price ?? null,
-          discount_percent: Number(prod.discount_percent) || 0,
-          featured: prod.featured ? 1 : 0,
-          primary_image: clampStr(prod.primary_image || urls[0], 500),
-          imageUrls: urls,
+      const catalogPricingUpgrade = matchesLegacyCatalogPricing(
+        prodSlug,
+        Number(existingData.price) || 0,
+        Number(existingData.discount_percent) || 0
+      );
+      if (needsPerfumePhotoUpgrade || catalogPricingUpgrade) {
+        const patch: Record<string, unknown> = {
           updatedAt: serverTimestamp(),
-        });
+        };
+        if (needsPerfumePhotoUpgrade) {
+          patch.primary_image = clampStr(prod.primary_image || urls[0], 500);
+          patch.imageUrls = urls;
+        }
+        if (catalogPricingUpgrade) {
+          patch.price = Number(prod.price);
+          patch.old_price = prod.old_price ?? null;
+          patch.discount_percent = Number(prod.discount_percent) || 0;
+        }
+        batch.update(doc(db, 'products', prodSlug), patch);
       }
       continue;
     }
@@ -1284,6 +1358,10 @@ export async function seedCatalogToFirestore(payload: {
 export async function saveProductInFirestore(params: {
   existingDocId?: string | null;
   numericId?: number;
+  sku?: string;
+  rating_avg?: number;
+  review_count?: number;
+  is_sample?: number;
   category: Category;
   name: string;
   brand: string;
@@ -1305,78 +1383,134 @@ export async function saveProductInFirestore(params: {
   is_new_arrival?: boolean;
   images: string[];
   video_url?: string;
-}): Promise<void> {
-  let slug = params.existingDocId || toSafeSlug(params.name);
+}): Promise<string> {
+  const cleanName = clampStr(params.name.trim() || 'House of Rashid Piece', 140);
+  let slug = params.existingDocId ? toSafeSlug(params.existingDocId) : toSafeSlug(cleanName);
   const urls =
     params.images.length > 0
       ? params.images.map((u) => clampStr(u, 500)).filter(Boolean).slice(0, 8)
       : ['/assets/aistudio/image_8f55f7f1.png'];
   const cleanVideoUrl = clampStr(params.video_url || '', 500);
+  const cleanPrice = Math.max(1, Math.min(50000000, Math.round(Number(params.price) || 1)));
+  const cleanOldPrice =
+    params.old_price !== null && Number.isFinite(params.old_price) && params.old_price >= 0
+      ? Math.round(params.old_price)
+      : null;
+  const cleanDiscount = Math.max(0, Math.min(95, Math.round(Number(params.discount_percent) || 0)));
+  const cleanStock = Math.max(0, Math.min(100000, Math.round(Number(params.stock) || 0)));
+  const cleanBrand = clampStr(params.brand.trim() || 'House of Rashid', 100);
+  const cleanShort = clampStr(params.short_description.trim() || cleanName, 360);
+  const cleanDesc = clampStr(params.description.trim() || cleanShort || cleanName, 2000);
 
   try {
+    const docRef = doc(db, 'products', slug);
     if (params.existingDocId) {
       const path = `products/${slug}`;
-      try {
-        await updateDoc(doc(db, 'products', slug), {
-          category_id: params.category.id,
-          category_name: clampStr(params.category.name, 60),
-          category_slug: toSafeSlug(params.category.slug),
-          name: clampStr(params.name, 140),
-          slug,
-          brand: clampStr(params.brand || 'House of Rashid', 100),
-          price: Number(params.price),
-          old_price: params.old_price,
-          discount_percent: Number(params.discount_percent) || 0,
-          stock: Number(params.stock) || 0,
-          gender: params.gender,
-          sub_collection: clampStr(params.sub_collection || '', 80),
-          fragrance_family: clampStr(params.fragrance_family, 60),
-          watch_style: clampStr(params.watch_style || '', 60),
-          bag_type: clampStr(params.bag_type || '', 60),
-          color: clampStr(params.color || '', 60),
-          scent_notes: clampStr(params.scent_notes, 240),
-          short_description: clampStr(params.short_description || params.name, 360),
-          description: clampStr(params.description || params.short_description || params.name, 2000),
-          featured: params.featured ? 1 : 0,
-          is_best_seller: params.is_best_seller ? 1 : 0,
-          is_new_arrival: params.is_new_arrival ? 1 : 0,
-          primary_image: urls[0],
-          video_url: cleanVideoUrl,
-          imageUrls: urls,
-          updatedAt: serverTimestamp(),
-        });
-      } catch (err) {
-        handleFirestoreError(err, OperationType.UPDATE, path);
+      const existingSnap = await getDoc(docRef);
+      if (existingSnap.exists()) {
+        try {
+          await updateDoc(docRef, {
+            category_id: Number(params.category.id) || 1,
+            category_name: clampStr(params.category.name || 'Perfumes', 60),
+            category_slug: toSafeSlug(params.category.slug || 'perfumes'),
+            name: cleanName,
+            slug,
+            brand: cleanBrand,
+            price: cleanPrice,
+            old_price: cleanOldPrice,
+            discount_percent: cleanDiscount,
+            stock: cleanStock,
+            gender: params.gender,
+            sub_collection: clampStr(params.sub_collection || '', 80),
+            fragrance_family: clampStr(params.fragrance_family || '', 60),
+            watch_style: clampStr(params.watch_style || '', 60),
+            bag_type: clampStr(params.bag_type || '', 60),
+            color: clampStr(params.color || '', 60),
+            scent_notes: clampStr(params.scent_notes || '', 240),
+            short_description: cleanShort,
+            description: cleanDesc,
+            featured: params.featured ? 1 : 0,
+            is_best_seller: params.is_best_seller ? 1 : 0,
+            is_new_arrival: params.is_new_arrival ? 1 : 0,
+            primary_image: urls[0],
+            video_url: cleanVideoUrl,
+            imageUrls: urls,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.UPDATE, path);
+        }
+      } else {
+        try {
+          await setDoc(docRef, {
+            numericId: Math.max(1, Number(params.numericId) || Date.now()),
+            category_id: Number(params.category.id) || 1,
+            category_name: clampStr(params.category.name || 'Perfumes', 60),
+            category_slug: toSafeSlug(params.category.slug || 'perfumes'),
+            name: cleanName,
+            slug,
+            brand: cleanBrand,
+            sku: toSafeSku(params.sku || `HR-${Date.now().toString().slice(-6)}`),
+            price: cleanPrice,
+            old_price: cleanOldPrice,
+            discount_percent: cleanDiscount,
+            stock: cleanStock,
+            gender: params.gender,
+            sub_collection: clampStr(params.sub_collection || '', 80),
+            fragrance_family: clampStr(params.fragrance_family || '', 60),
+            watch_style: clampStr(params.watch_style || '', 60),
+            bag_type: clampStr(params.bag_type || '', 60),
+            color: clampStr(params.color || '', 60),
+            scent_notes: clampStr(params.scent_notes || '', 240),
+            short_description: cleanShort,
+            description: cleanDesc,
+            featured: params.featured ? 1 : 0,
+            is_best_seller: params.is_best_seller ? 1 : 0,
+            is_new_arrival: params.is_new_arrival ? 1 : 0,
+            rating_avg: Math.max(0, Math.min(5, Number(params.rating_avg) || 5)),
+            review_count: Math.max(0, Number(params.review_count) || 0),
+            is_sample: params.is_sample ? 1 : 0,
+            primary_image: urls[0],
+            video_url: cleanVideoUrl,
+            imageUrls: urls,
+            isActive: true,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.CREATE, path);
+        }
       }
+      return slug;
     } else {
-      const existingCheck = await getDoc(doc(db, 'products', slug));
+      const existingCheck = await getDoc(docRef);
       if (existingCheck.exists()) {
         slug = `${slug.slice(0, 120)}-${Date.now().toString().slice(-4)}`;
       }
       const path = `products/${slug}`;
       try {
         await setDoc(doc(db, 'products', slug), {
-          numericId: params.numericId || Date.now(),
-          category_id: params.category.id,
-          category_name: clampStr(params.category.name, 60),
-          category_slug: toSafeSlug(params.category.slug),
-          name: clampStr(params.name, 140),
+          numericId: Math.max(1, Number(params.numericId) || Date.now()),
+          category_id: Number(params.category.id) || 1,
+          category_name: clampStr(params.category.name || 'Perfumes', 60),
+          category_slug: toSafeSlug(params.category.slug || 'perfumes'),
+          name: cleanName,
           slug,
-          brand: clampStr(params.brand || 'House of Rashid', 100),
-          sku: toSafeSku(`HR-${Date.now().toString().slice(-6)}`),
-          price: Number(params.price),
-          old_price: params.old_price,
-          discount_percent: Number(params.discount_percent) || 0,
-          stock: Number(params.stock) || 0,
+          brand: cleanBrand,
+          sku: toSafeSku(params.sku || `HR-${Date.now().toString().slice(-6)}`),
+          price: cleanPrice,
+          old_price: cleanOldPrice,
+          discount_percent: cleanDiscount,
+          stock: cleanStock,
           gender: params.gender,
           sub_collection: clampStr(params.sub_collection || '', 80),
-          fragrance_family: clampStr(params.fragrance_family, 60),
+          fragrance_family: clampStr(params.fragrance_family || '', 60),
           watch_style: clampStr(params.watch_style || '', 60),
           bag_type: clampStr(params.bag_type || '', 60),
           color: clampStr(params.color || '', 60),
-          scent_notes: clampStr(params.scent_notes, 240),
-          short_description: clampStr(params.short_description || params.name, 360),
-          description: clampStr(params.description || params.short_description || params.name, 2000),
+          scent_notes: clampStr(params.scent_notes || '', 240),
+          short_description: cleanShort,
+          description: cleanDesc,
           featured: params.featured ? 1 : 0,
           is_best_seller: params.is_best_seller ? 1 : 0,
           is_new_arrival: params.is_new_arrival ? 1 : 0,
@@ -1393,9 +1527,142 @@ export async function saveProductInFirestore(params: {
       } catch (err) {
         handleFirestoreError(err, OperationType.CREATE, path);
       }
+      return slug;
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `products/${slug}`);
+  }
+}
+
+export async function updateProductPriceInFirestore(
+  product: Product,
+  price: number,
+  oldPrice: number | null,
+  discountPercent: number
+): Promise<void> {
+  const slug = toSafeSlug(product.docId || product.slug || product.name);
+  const path = `products/${slug}`;
+  const docRef = doc(db, 'products', slug);
+  const cleanPrice = Math.max(1, Math.min(50000000, Math.round(price)));
+  const cleanOldPrice =
+    oldPrice !== null && Number.isFinite(oldPrice) && oldPrice >= 0 ? Math.round(oldPrice) : null;
+  const cleanDiscount = Math.max(0, Math.min(95, Math.round(discountPercent)));
+
+  try {
+    const snap = await getDoc(docRef);
+    if (snap.exists()) {
+      await updateDoc(docRef, {
+        price: cleanPrice,
+        old_price: cleanOldPrice,
+        discount_percent: cleanDiscount,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      const imageUrls =
+        product.images && product.images.length > 0
+          ? product.images.map((i) => clampStr(i.image_url, 500)).filter(Boolean).slice(0, 8)
+          : [clampStr(product.primary_image || '/assets/aistudio/image_8f55f7f1.png', 500)];
+      await setDoc(docRef, {
+        numericId: Math.max(1, Number(product.id) || Date.now()),
+        category_id: Number(product.category_id) || 1,
+        category_name: clampStr(product.category_name || 'Perfumes', 60),
+        category_slug: toSafeSlug(product.category_slug || 'perfumes'),
+        name: clampStr(product.name, 140),
+        slug,
+        brand: clampStr(product.brand || 'House of Rashid', 100),
+        sku: toSafeSku(product.sku || `HR-${product.id || Date.now().toString().slice(-6)}`),
+        price: cleanPrice,
+        old_price: cleanOldPrice,
+        discount_percent: cleanDiscount,
+        stock: Math.max(0, Number(product.stock) || 0),
+        gender: product.gender || 'Unisex',
+        sub_collection: clampStr(product.sub_collection || '', 80),
+        fragrance_family: clampStr(product.fragrance_family || '', 60),
+        watch_style: clampStr(product.watch_style || '', 60),
+        bag_type: clampStr(product.bag_type || '', 60),
+        color: clampStr(product.color || '', 60),
+        scent_notes: clampStr(product.scent_notes || '', 240),
+        short_description: clampStr(product.short_description || product.name, 360),
+        description: clampStr(product.description || product.short_description || product.name, 2000),
+        featured: product.featured ? 1 : 0,
+        is_best_seller: product.is_best_seller ? 1 : 0,
+        is_new_arrival: product.is_new_arrival ? 1 : 0,
+        rating_avg: Math.max(0, Math.min(5, Number(product.rating_avg) || 5)),
+        review_count: Math.max(0, Number(product.review_count) || 0),
+        is_sample: product.is_sample ? 1 : 0,
+        primary_image: imageUrls[0],
+        video_url: clampStr(product.video_url || '', 500),
+        imageUrls,
+        isActive: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function updateProductVideoInFirestore(
+  product: Product,
+  videoUrl: string
+): Promise<string> {
+  const slug = toSafeSlug(product.docId || product.slug || product.name);
+  const cleanVideoUrl = clampStr(videoUrl, 500);
+  const path = `products/${slug}`;
+  const docRef = doc(db, 'products', slug);
+
+  try {
+    const snap = await getDoc(docRef);
+    if (snap.exists()) {
+      await updateDoc(docRef, {
+        video_url: cleanVideoUrl,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      const imageUrls =
+        product.images && product.images.length > 0
+          ? product.images.map((i) => clampStr(i.image_url, 500)).filter(Boolean).slice(0, 8)
+          : [clampStr(product.primary_image || '/assets/aistudio/image_8f55f7f1.png', 500)];
+      await setDoc(docRef, {
+        numericId: Number(product.id) || Date.now(),
+        category_id: Number(product.category_id) || 1,
+        category_name: clampStr(product.category_name || 'Perfumes', 60),
+        category_slug: toSafeSlug(product.category_slug || 'perfumes'),
+        name: clampStr(product.name, 140),
+        slug,
+        brand: clampStr(product.brand || 'House of Rashid', 100),
+        sku: toSafeSku(product.sku || `HR-${product.id || Date.now().toString().slice(-6)}`),
+        price: Math.max(1, Number(product.price) || 1),
+        old_price: product.old_price ?? null,
+        discount_percent: Number(product.discount_percent) || 0,
+        stock: Number(product.stock) || 0,
+        gender: product.gender || 'Unisex',
+        sub_collection: clampStr(product.sub_collection || '', 80),
+        fragrance_family: clampStr(product.fragrance_family || '', 60),
+        watch_style: clampStr(product.watch_style || '', 60),
+        bag_type: clampStr(product.bag_type || '', 60),
+        color: clampStr(product.color || '', 60),
+        scent_notes: clampStr(product.scent_notes || '', 240),
+        short_description: clampStr(product.short_description || product.name, 360),
+        description: clampStr(product.description || product.short_description || product.name, 2000),
+        featured: product.featured ? 1 : 0,
+        is_best_seller: product.is_best_seller ? 1 : 0,
+        is_new_arrival: product.is_new_arrival ? 1 : 0,
+        rating_avg: Number(product.rating_avg) || 5,
+        review_count: Number(product.review_count) || 0,
+        is_sample: product.is_sample ? 1 : 0,
+        primary_image: imageUrls[0],
+        video_url: cleanVideoUrl,
+        imageUrls,
+        isActive: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return cleanVideoUrl;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 

@@ -63,24 +63,6 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  function normalizeCatalogWatches(list: Product[]): Product[] {
-    const bySlug = new Map(DEFAULT_PRODUCTS.map((p) => [p.slug, p]));
-    return list.map((p) => {
-      if (p.category_slug === 'watches' && p.price >= 20000) {
-        const bundled = bySlug.get(p.slug);
-        if (bundled) {
-          return {
-            ...p,
-            price: bundled.price,
-            old_price: bundled.old_price,
-            discount_percent: bundled.discount_percent,
-          };
-        }
-        return { ...p, price: 18999 };
-      }
-      return p;
-    });
-  }
 
   function readLocalCart(fee = Number(settings.shipping_fee_pkr || 0)): CartState {
     try {
@@ -163,9 +145,8 @@ export default function App() {
       const unseededNewItems = authoritativeProducts.filter(
         (p) => p.id >= 17 && !existingSlugs.has(p.slug)
       );
-      const mergedProducts = normalizeCatalogWatches(
-        unseededNewItems.length > 0 ? [...fsData.products, ...unseededNewItems] : fsData.products
-      );
+      const mergedProducts =
+        unseededNewItems.length > 0 ? [...fsData.products, ...unseededNewItems] : fsData.products;
       setFirestoreSeeded(true);
       setSettings({ ...DEFAULT_SETTINGS, ...fsData.settings });
       setCategories(fsData.categories.length > 0 ? fsData.categories : DEFAULT_CATEGORIES);
@@ -176,7 +157,13 @@ export default function App() {
       return;
     }
 
-    setFirestoreSeeded(false);
+    setFirestoreSeeded(fsData.products.length > 0);
+    const fsBySlug = new Map(fsData.products.map((p) => [p.slug, p]));
+    const overlaidAuth = authoritativeProducts.map((p) => fsBySlug.get(p.slug) || p);
+    const authSlugSet = new Set(overlaidAuth.map((p) => p.slug));
+    const extraFsProducts = fsData.products.filter((p) => !authSlugSet.has(p.slug));
+    const mergedFallbackProducts = [...overlaidAuth, ...extraFsProducts];
+
     try {
       const data = await apiFetch<{
         settings: Record<string, string>;
@@ -185,20 +172,26 @@ export default function App() {
         featuredProducts: Product[];
         reviews: Review[];
       }>('/api/storefront/bootstrap');
-      const productsList = normalizeCatalogWatches(authoritativeProducts);
       setSettings({ ...DEFAULT_SETTINGS, ...data.settings, ...fsData.settings });
       setCategories(data.categories && data.categories.length > 0 ? data.categories : DEFAULT_CATEGORIES);
-      setAllProducts(productsList);
-      setBestSellers(data.bestSellers);
-      setFeaturedProducts(data.featuredProducts);
+      setAllProducts(mergedFallbackProducts);
+      setBestSellers(
+        mergedFallbackProducts.filter((p) => p.is_best_seller === 1).length > 0
+          ? mergedFallbackProducts.filter((p) => p.is_best_seller === 1).slice(0, 6)
+          : data.bestSellers
+      );
+      setFeaturedProducts(
+        mergedFallbackProducts.filter((p) => p.featured === 1).length > 0
+          ? mergedFallbackProducts.filter((p) => p.featured === 1)
+          : data.featuredProducts
+      );
       setReviews(data.reviews);
     } catch {
-      const productsList = normalizeCatalogWatches(authoritativeProducts);
       setSettings({ ...DEFAULT_SETTINGS, ...fsData.settings });
       setCategories(DEFAULT_CATEGORIES);
-      setAllProducts(productsList);
-      setBestSellers(productsList.filter((p) => p.is_best_seller === 1).slice(0, 6));
-      setFeaturedProducts(productsList.filter((p) => p.featured === 1));
+      setAllProducts(mergedFallbackProducts);
+      setBestSellers(mergedFallbackProducts.filter((p) => p.is_best_seller === 1).slice(0, 6));
+      setFeaturedProducts(mergedFallbackProducts.filter((p) => p.featured === 1));
       setReviews(DEFAULT_REVIEWS);
     }
   }

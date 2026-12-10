@@ -1,17 +1,20 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
 import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  Check,
   Film,
   ImagePlus,
   LogOut,
   Database,
+  Pencil,
   Plus,
   Printer,
   Search,
   Star,
+  Tag,
   Trash2,
   Upload,
   X,
@@ -40,6 +43,8 @@ import {
   saveSettingsInFirestore,
   seedCatalogToFirestore,
   updateOrderStatusInFirestore,
+  updateProductPriceInFirestore,
+  updateProductVideoInFirestore,
 } from '../lib/firebaseStore';
 import {
   DEFAULT_CATEGORIES,
@@ -165,9 +170,22 @@ export function AdminDashboardPage({
   const [campaignError, setCampaignError] = useState('');
   const [savingSettings, setSavingSettings] = useState(false);
   const [notice, setNotice] = useState('');
+  const [quickVideoKey, setQuickVideoKey] = useState<string | null>(null);
+  const [quickVideoInput, setQuickVideoInput] = useState('');
+  const [savingVideoKey, setSavingVideoKey] = useState<string | null>(null);
+  const [quickPriceKey, setQuickPriceKey] = useState<string | null>(null);
+  const [quickPriceVal, setQuickPriceVal] = useState('');
+  const [quickOldPriceVal, setQuickOldPriceVal] = useState('');
+  const [savingPriceKey, setSavingPriceKey] = useState<string | null>(null);
+  const productFormRef = useRef<HTMLFormElement | null>(null);
 
   async function loadFirestoreOverview() {
     const fsOverview = await fetchAdminDashboardFromFirestore();
+    const existingSlugs = new Set(fsOverview.products.map((p) => p.slug));
+    const missingDefaults = fallbackProducts.filter((p) => !existingSlugs.has(p.slug));
+    const mergedProducts = [...fsOverview.products, ...missingDefaults].sort((a, b) => a.id - b.id);
+    const mergedCategories =
+      fsOverview.categories.length > 0 ? fsOverview.categories : fallbackCategories;
     const customerMap = new Map<
       string,
       {
@@ -212,10 +230,13 @@ export function AdminDashboardPage({
     };
     setData({
       seeded: fsOverview.seeded,
-      metrics: fsOverview.metrics,
+      metrics: {
+        ...fsOverview.metrics,
+        total_products: mergedProducts.length,
+      },
       orders: fsOverview.orders,
-      products: fsOverview.products,
-      categories: fsOverview.categories,
+      products: mergedProducts,
+      categories: mergedCategories,
       customers: Array.from(customerMap.values()),
       reviews: fsOverview.reviews,
       messages: fsOverview.messages,
@@ -432,6 +453,73 @@ export function AdminDashboardPage({
     }
   }
 
+  async function syncProductVideoImmediately(targetProduct: Product, rawUrl: string): Promise<boolean> {
+    const cleanVideo = rawUrl.trim();
+    if (cleanVideo && !isSafeMediaUrl(cleanVideo)) {
+      throw new Error('Video URL must be a valid https:// link, /assets/... or /uploads/... video.');
+    }
+
+    const fbReady =
+      isFirebaseAdmin || (firebaseUser ? await checkIsFirebaseAdmin(firebaseUser) : false);
+
+    if (fbReady) {
+      await updateProductVideoInFirestore(targetProduct, cleanVideo);
+    } else if (getAdminToken()) {
+      await apiFetch(`/api/admin/products/${targetProduct.id}`, {
+        method: 'PUT',
+        authKind: 'admin',
+        body: JSON.stringify({
+          name: targetProduct.name,
+          category_id: targetProduct.category_id,
+          brand: targetProduct.brand,
+          price: targetProduct.price,
+          old_price: targetProduct.old_price,
+          discount_percent: targetProduct.discount_percent,
+          stock: targetProduct.stock,
+          gender: targetProduct.gender,
+          sub_collection: targetProduct.sub_collection || '',
+          fragrance_family: targetProduct.fragrance_family || '',
+          watch_style: targetProduct.watch_style || '',
+          bag_type: targetProduct.bag_type || '',
+          color: targetProduct.color || '',
+          scent_notes: targetProduct.scent_notes || '',
+          short_description: targetProduct.short_description || targetProduct.name,
+          description: targetProduct.description || targetProduct.short_description || targetProduct.name,
+          featured: Boolean(targetProduct.featured),
+          is_best_seller: Boolean(targetProduct.is_best_seller),
+          is_new_arrival: Boolean(targetProduct.is_new_arrival),
+          images:
+            targetProduct.images.length > 0
+              ? targetProduct.images.map((i) => i.image_url)
+              : [targetProduct.primary_image],
+          video_url: cleanVideo,
+        }),
+      });
+    } else {
+      throw new Error('Sign in with Google Admin to save product videos to Firebase.');
+    }
+
+    const targetKey = targetProduct.docId || targetProduct.slug;
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            products: prev.products.map((item) =>
+              (item.docId || item.slug) === targetKey || item.id === targetProduct.id
+                ? { ...item, video_url: cleanVideo }
+                : item
+            ),
+          }
+        : prev
+    );
+
+    if (editingDocId === targetKey || editingId === targetProduct.id) {
+      setPVideoUrl(cleanVideo);
+    }
+    await onSettingsChanged();
+    return fbReady;
+  }
+
   async function handleUploadVideo(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -442,13 +530,212 @@ export function AdminDashboardPage({
       const fbToken = await getFirebaseTokenIfAdmin();
       const res = await uploadMediaFile(file, fbToken, setUploadProgress);
       setPVideoUrl(res.url);
-      setNotice('Product video uploaded.');
+
+      const editingProduct = data?.products.find(
+        (p) =>
+          (editingDocId && (p.docId === editingDocId || p.slug === editingDocId)) ||
+          (editingId !== null && p.id === editingId)
+      );
+      if (editingProduct) {
+        const syncedToFb = await syncProductVideoImmediately(editingProduct, res.url);
+        setNotice(
+          syncedToFb
+            ? `Video uploaded and updated in Firebase for "${editingProduct.name}".`
+            : `Video uploaded and saved for "${editingProduct.name}".`
+        );
+      } else {
+        setNotice('Product video uploaded. Click "Create Product" to publish it to Firebase.');
+      }
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Video upload failed.');
     } finally {
       setUploadingMedia(null);
       setUploadProgress(0);
       e.target.value = '';
+    }
+  }
+
+  async function handleSaveFormVideo(overrideUrl?: string) {
+    const editingProduct = data?.products.find(
+      (p) =>
+        (editingDocId && (p.docId === editingDocId || p.slug === editingDocId)) ||
+        (editingId !== null && p.id === editingId)
+    );
+    if (!editingProduct) return;
+
+    const nextUrl = (overrideUrl !== undefined ? overrideUrl : pVideoUrl).trim();
+    const key = editingProduct.docId || editingProduct.slug;
+    setFormError('');
+    setSavingVideoKey(key);
+    try {
+      const syncedToFb = await syncProductVideoImmediately(editingProduct, nextUrl);
+      if (nextUrl) {
+        setNotice(
+          syncedToFb
+            ? `Video updated in Firebase for "${editingProduct.name}".`
+            : `Video updated for "${editingProduct.name}".`
+        );
+      } else {
+        setNotice(
+          syncedToFb
+            ? `Video removed in Firebase for "${editingProduct.name}".`
+            : `Video removed for "${editingProduct.name}".`
+        );
+      }
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Unable to update video in Firebase.');
+    } finally {
+      setSavingVideoKey(null);
+    }
+  }
+
+  async function handleQuickVideoUpload(product: Product, e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const key = product.docId || product.slug;
+    setSavingVideoKey(key);
+    setUploadingMedia('video');
+    setUploadProgress(0);
+    setNotice('');
+    try {
+      const fbToken = await getFirebaseTokenIfAdmin();
+      const res = await uploadMediaFile(file, fbToken, setUploadProgress);
+      setQuickVideoInput(res.url);
+      const syncedToFb = await syncProductVideoImmediately(product, res.url);
+      setNotice(
+        syncedToFb
+          ? `Video uploaded and updated in Firebase for "${product.name}".`
+          : `Video uploaded and saved for "${product.name}".`
+      );
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : 'Quick video upload failed.');
+    } finally {
+      setSavingVideoKey(null);
+      setUploadingMedia(null);
+      setUploadProgress(0);
+      e.target.value = '';
+    }
+  }
+
+  async function handleQuickVideoSave(product: Product, nextUrl: string) {
+    const key = product.docId || product.slug;
+    setSavingVideoKey(key);
+    setNotice('');
+    try {
+      const syncedToFb = await syncProductVideoImmediately(product, nextUrl);
+      if (!nextUrl.trim()) {
+        setQuickVideoInput('');
+      }
+      setNotice(
+        nextUrl.trim()
+          ? syncedToFb
+            ? `Video updated in Firebase for "${product.name}".`
+            : `Video updated for "${product.name}".`
+          : syncedToFb
+          ? `Video removed from Firebase for "${product.name}".`
+          : `Video removed for "${product.name}".`
+      );
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : 'Unable to save video to Firebase.');
+    } finally {
+      setSavingVideoKey(null);
+    }
+  }
+
+  async function handleQuickPriceSave(product: Product) {
+    const rowKey = product.docId || product.slug || String(product.id);
+    const parsedPrice = Number(quickPriceVal);
+    if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+      setNotice('Please enter a valid positive PKR price.');
+      return;
+    }
+    const trimmedOld = quickOldPriceVal.trim();
+    const parsedOldPrice = trimmedOld ? Number(trimmedOld) : null;
+    if (parsedOldPrice !== null && (!Number.isFinite(parsedOldPrice) || parsedOldPrice < 0)) {
+      setNotice('Old price must be 0 or higher.');
+      return;
+    }
+    const nextDiscount =
+      parsedOldPrice && parsedOldPrice > parsedPrice
+        ? Math.min(95, Math.round(((parsedOldPrice - parsedPrice) / parsedOldPrice) * 100))
+        : 0;
+
+    setSavingPriceKey(rowKey);
+    setNotice('');
+    try {
+      const fbReady =
+        isFirebaseAdmin || (firebaseUser ? await checkIsFirebaseAdmin(firebaseUser) : false);
+      if (fbReady) {
+        await updateProductPriceInFirestore(product, parsedPrice, parsedOldPrice, nextDiscount);
+      } else if (getAdminToken()) {
+        await apiFetch(`/api/admin/products/${product.id}`, {
+          method: 'PUT',
+          authKind: 'admin',
+          body: JSON.stringify({
+            name: product.name,
+            category_id: product.category_id,
+            brand: product.brand,
+            price: Math.round(parsedPrice),
+            old_price: parsedOldPrice !== null ? Math.round(parsedOldPrice) : null,
+            discount_percent: nextDiscount,
+            stock: product.stock,
+            gender: product.gender,
+            sub_collection: product.sub_collection || '',
+            fragrance_family: product.fragrance_family || '',
+            watch_style: product.watch_style || '',
+            bag_type: product.bag_type || '',
+            color: product.color || '',
+            scent_notes: product.scent_notes || '',
+            short_description: product.short_description || product.name,
+            description: product.description || product.short_description || product.name,
+            featured: Boolean(product.featured),
+            is_best_seller: Boolean(product.is_best_seller),
+            is_new_arrival: Boolean(product.is_new_arrival),
+            images:
+              product.images.length > 0
+                ? product.images.map((i) => i.image_url)
+                : [product.primary_image],
+            video_url: product.video_url || '',
+          }),
+        });
+      } else {
+        throw new Error('Sign in as Admin to update product prices.');
+      }
+
+      const targetKey = product.docId || product.slug;
+      const roundedPrice = Math.round(parsedPrice);
+      const roundedOld = parsedOldPrice !== null ? Math.round(parsedOldPrice) : null;
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              products: prev.products.map((item) =>
+                (item.docId || item.slug) === targetKey || item.id === product.id
+                  ? {
+                      ...item,
+                      price: roundedPrice,
+                      old_price: roundedOld,
+                      discount_percent: nextDiscount,
+                    }
+                  : item
+              ),
+            }
+          : prev
+      );
+
+      if (editingDocId === targetKey || editingId === product.id) {
+        setPPrice(String(roundedPrice));
+        setPOldPrice(roundedOld ? String(roundedOld) : '');
+        setPDiscount(String(nextDiscount));
+      }
+
+      setQuickPriceKey(null);
+      setNotice(`Price updated for "${product.name}" to ${formatPKR(roundedPrice)}.`);
+      await onSettingsChanged();
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : 'Unable to update product price.');
+    } finally {
+      setSavingPriceKey(null);
     }
   }
 
@@ -549,6 +836,23 @@ export function AdminDashboardPage({
   async function saveProduct(e: FormEvent) {
     e.preventDefault();
     setFormError('');
+    const trimmedName = pName.trim();
+    if (trimmedName.length < 2) {
+      setFormError('Product name must be at least 2 characters.');
+      return;
+    }
+    const numericPrice = Number(pPrice);
+    if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
+      setFormError('Please enter a valid positive PKR price.');
+      return;
+    }
+    const trimmedOld = pOldPrice.trim();
+    const numericOldPrice = trimmedOld ? Number(trimmedOld) : null;
+    if (numericOldPrice !== null && (!Number.isFinite(numericOldPrice) || numericOldPrice < 0)) {
+      setFormError('Old price must be 0 or higher.');
+      return;
+    }
+
     const cleanImages = pImages.map((u) => u.trim()).filter((u) => isSafeMediaUrl(u));
     if (cleanImages.length === 0) {
       setFormError('Please keep at least one product image.');
@@ -560,9 +864,18 @@ export function AdminDashboardPage({
       return;
     }
 
+    const editingProduct = data?.products.find(
+      (p) =>
+        (editingDocId && (p.docId === editingDocId || p.slug === editingDocId)) ||
+        (editingId !== null && p.id === editingId)
+    );
+    const wasEdit = Boolean(editingId !== null || editingDocId);
+
     setSavingProduct(true);
     try {
-      if (isFirebaseAdmin) {
+      const fbReady =
+        isFirebaseAdmin || (firebaseUser ? await checkIsFirebaseAdmin(firebaseUser) : false);
+      if (fbReady) {
         const cat =
           data?.categories.find((c) => c.id === pCat) ||
           data?.categories[0] || {
@@ -575,12 +888,16 @@ export function AdminDashboardPage({
           };
         await saveProductInFirestore({
           existingDocId: editingDocId,
-          numericId: editingId || undefined,
+          numericId: editingId ?? editingProduct?.id ?? undefined,
+          sku: editingProduct?.sku,
+          rating_avg: editingProduct?.rating_avg,
+          review_count: editingProduct?.review_count,
+          is_sample: editingProduct?.is_sample,
           category: cat,
-          name: pName,
-          brand: pBrand,
-          price: Number(pPrice),
-          old_price: pOldPrice ? Number(pOldPrice) : null,
+          name: trimmedName,
+          brand: pBrand.trim() || 'House of Rashid',
+          price: numericPrice,
+          old_price: numericOldPrice,
           discount_percent: Number(pDiscount || 0),
           stock: Number(pStock || 0),
           gender: pGender,
@@ -590,21 +907,21 @@ export function AdminDashboardPage({
           bag_type: pBagType,
           color: pColor,
           scent_notes: pNotes,
-          short_description: pShort || pName,
-          description: pDesc || pShort || pName,
+          short_description: pShort.trim() || trimmedName,
+          description: pDesc.trim() || pShort.trim() || trimmedName,
           featured: pFeatured,
           is_best_seller: pBestSeller,
           is_new_arrival: pNewArrival,
           images: cleanImages,
           video_url: cleanVideo,
         });
-      } else {
+      } else if (getAdminToken()) {
         const payload = {
-          name: pName,
+          name: trimmedName,
           category_id: pCat,
-          brand: pBrand,
-          price: Number(pPrice),
-          old_price: pOldPrice ? Number(pOldPrice) : null,
+          brand: pBrand.trim() || 'House of Rashid',
+          price: Math.round(numericPrice),
+          old_price: numericOldPrice !== null ? Math.round(numericOldPrice) : null,
           discount_percent: Number(pDiscount || 0),
           stock: Number(pStock || 0),
           gender: pGender,
@@ -614,15 +931,15 @@ export function AdminDashboardPage({
           bag_type: pBagType,
           color: pColor,
           scent_notes: pNotes,
-          short_description: pShort || pName,
-          description: pDesc || pShort || pName,
+          short_description: pShort.trim() || trimmedName,
+          description: pDesc.trim() || pShort.trim() || trimmedName,
           featured: pFeatured,
           is_best_seller: pBestSeller,
           is_new_arrival: pNewArrival,
           images: cleanImages,
           video_url: cleanVideo,
         };
-        if (editingId) {
+        if (editingId !== null) {
           await apiFetch(`/api/admin/products/${editingId}`, {
             method: 'PUT',
             authKind: 'admin',
@@ -635,12 +952,17 @@ export function AdminDashboardPage({
             body: JSON.stringify(payload),
           });
         }
+      } else {
+        throw new Error('Admin authentication required. Please sign in again.');
       }
 
-      const wasEdit = Boolean(editingId || editingDocId);
       resetProductForm();
-      setNotice(wasEdit ? 'Product updated successfully.' : 'New product created.');
-      await loadOverview();
+      setNotice(
+        wasEdit
+          ? `"${trimmedName}" updated (${formatPKR(Math.round(numericPrice))}).`
+          : 'New product created.'
+      );
+      await loadOverview(fbReady);
       await onSettingsChanged();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Unable to save product.');
@@ -675,7 +997,11 @@ export function AdminDashboardPage({
     setImageUrlInput('');
     setPVideoUrl(p.video_url || '');
     setFormError('');
+    setNotice(`Editing "${p.name}" — update price or details in the form and click Update Product.`);
     setTab('products');
+    window.setTimeout(() => {
+      productFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
   }
 
   async function deleteProduct(p: Product) {
@@ -1021,18 +1347,27 @@ export function AdminDashboardPage({
           return matchesCat && matchesSearch;
         });
 
+        const isEditingProduct = editingId !== null || Boolean(editingDocId);
+
         return (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
             <form
+              ref={productFormRef}
               onSubmit={saveProduct}
-              className="lg:col-span-5 bg-white border border-[#130D0A]/10 p-6 space-y-4 h-fit"
+              className={`lg:col-span-5 bg-white p-6 space-y-4 h-fit border ${
+                isEditingProduct ? 'border-[#C49A59] ring-1 ring-[#C49A59]/40' : 'border-[#130D0A]/10'
+              }`}
             >
               <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#130D0A]/10">
                 <h2 className="font-serif text-xl font-semibold flex items-center gap-2">
-                  <Plus className="w-4 h-4 text-[#4A1019]" />
-                  <span>{editingId ? `Edit: ${pName || 'Product'}` : 'Add New Product'}</span>
+                  {isEditingProduct ? (
+                    <Pencil className="w-4 h-4 text-[#4A1019]" />
+                  ) : (
+                    <Plus className="w-4 h-4 text-[#4A1019]" />
+                  )}
+                  <span>{isEditingProduct ? `Edit: ${pName || 'Product'}` : 'Add New Product'}</span>
                 </h2>
-                {editingId && (
+                {isEditingProduct && (
                   <button
                     type="button"
                     onClick={resetProductForm}
@@ -1305,11 +1640,26 @@ export function AdminDashboardPage({
 
               {/* Product Video Manager */}
               <div className="border border-[#130D0A]/15 bg-[#FAF5EE] p-3.5 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5">
-                    <Film className="w-3.5 h-3.5 text-[#4A1019]" />
-                    <span>Product Video (Optional)</span>
-                  </span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5">
+                      <Film className="w-3.5 h-3.5 text-[#4A1019]" />
+                      <span>Product Video (Optional)</span>
+                    </span>
+                    {isFirebaseAdmin ? (
+                      <span className="px-2 py-0.5 bg-emerald-900/10 border border-emerald-800/25 text-emerald-900 text-[10px] font-semibold uppercase tracking-wider">
+                        Firebase Live Sync
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleGoogleAdminLogin}
+                        className="px-2 py-0.5 border border-[#4A1019]/30 bg-white text-[#4A1019] text-[10px] font-semibold uppercase tracking-wider hover:bg-[#4A1019] hover:text-white transition-colors"
+                      >
+                        Connect Google for Firebase
+                      </button>
+                    )}
+                  </div>
                   <label className="px-3 py-1.5 bg-[#C49A59] text-[#130D0A] text-[11px] font-semibold uppercase tracking-wider cursor-pointer hover:bg-[#DFBA7C] inline-flex items-center gap-1.5">
                     <Upload className="w-3 h-3" />
                     <span>
@@ -1324,24 +1674,53 @@ export function AdminDashboardPage({
                   </label>
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <input
                     type="text"
                     value={pVideoUrl}
                     onChange={(e) => setPVideoUrl(e.target.value)}
-                    placeholder="Paste video URL (.mp4, YouTube) or upload MP4/WEBM (max 100MB)"
-                    className="flex-1 bg-white border border-[#130D0A]/20 px-2.5 py-1.5 text-xs"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && (editingId || editingDocId)) {
+                        e.preventDefault();
+                        handleSaveFormVideo();
+                      }
+                    }}
+                    placeholder="Paste video URL (.mp4, YouTube, Drive) or upload MP4/WEBM (max 100MB)"
+                    className="flex-1 min-w-[200px] bg-white border border-[#130D0A]/20 px-2.5 py-1.5 text-xs"
                   />
+                  {(editingId || editingDocId) && (
+                    <button
+                      type="button"
+                      disabled={savingVideoKey !== null}
+                      onClick={() => handleSaveFormVideo()}
+                      className="px-3 py-1.5 bg-[#130D0A] text-[#C49A59] text-xs font-semibold uppercase tracking-wider hover:bg-[#4A1019] hover:text-white disabled:opacity-50 inline-flex items-center gap-1"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>{savingVideoKey ? 'Saving...' : 'Save to Firebase'}</span>
+                    </button>
+                  )}
                   {pVideoUrl && (
                     <button
                       type="button"
-                      onClick={() => setPVideoUrl('')}
-                      className="px-2.5 py-1.5 border border-[#130D0A]/25 bg-white text-xs text-red-700 hover:bg-red-50"
+                      disabled={savingVideoKey !== null}
+                      onClick={() => {
+                        setPVideoUrl('');
+                        if (editingId || editingDocId) {
+                          handleSaveFormVideo('');
+                        }
+                      }}
+                      className="px-2.5 py-1.5 border border-[#130D0A]/25 bg-white text-xs text-red-700 hover:bg-red-50 disabled:opacity-50"
                     >
                       Clear
                     </button>
                   )}
                 </div>
+
+                {(editingId || editingDocId) && (
+                  <p className="text-[11px] text-[#130D0A]/65">
+                    Uploading a video or clicking &ldquo;Save to Firebase&rdquo; immediately updates this product in Firebase Firestore.
+                  </p>
+                )}
 
                 {previewVideo && (
                   <div className="aspect-video bg-black border border-[#130D0A]/20 overflow-hidden">
@@ -1391,11 +1770,11 @@ export function AdminDashboardPage({
                 >
                   {savingProduct
                     ? 'Saving...'
-                    : editingId
+                    : isEditingProduct
                     ? 'Update Product'
                     : 'Create Product'}
                 </button>
-                {editingId && (
+                {isEditingProduct && (
                   <button
                     type="button"
                     onClick={resetProductForm}
@@ -1447,44 +1826,219 @@ export function AdminDashboardPage({
               </div>
 
               <div className="divide-y">
-                {filteredCatalog.map((p) => (
-                  <div key={p.docId || p.id} className="py-3 flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <img src={p.primary_image} alt={p.name} className="w-14 h-12 object-cover bg-[#F7F0E6] border border-[#130D0A]/10 shrink-0" />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <p className="text-sm font-semibold truncate">{p.name}</p>
-                          {parseProductVideo(p.video_url) && (
-                            <span className="px-1.5 py-0.5 bg-[#130D0A] text-[#C49A59] text-[10px] uppercase tracking-wider inline-flex items-center gap-1 shrink-0">
-                              <Film className="w-2.5 h-2.5" />
-                              <span>Video</span>
-                            </span>
-                          )}
+                {filteredCatalog.map((p) => {
+                  const rowKey = p.docId || p.slug || String(p.id);
+                  const isQuickOpen = quickVideoKey === rowKey;
+                  const isQuickPriceOpen = quickPriceKey === rowKey;
+                  const isSavingThisRow = savingVideoKey === rowKey;
+                  const isSavingThisPrice = savingPriceKey === rowKey;
+                  const isRowBeingEdited =
+                    (editingDocId && (p.docId === editingDocId || p.slug === editingDocId)) ||
+                    (editingId !== null && p.id === editingId);
+                  return (
+                    <div
+                      key={p.docId || p.id}
+                      className={`py-3 space-y-2.5 ${isRowBeingEdited ? 'bg-[#FAF5EE]/70 px-2 -mx-2' : ''}`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <img src={p.primary_image} alt={p.name} className="w-14 h-12 object-cover bg-[#F7F0E6] border border-[#130D0A]/10 shrink-0" />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <p className="text-sm font-semibold truncate">{p.name}</p>
+                              {parseProductVideo(p.video_url) && (
+                                <span className="px-1.5 py-0.5 bg-[#130D0A] text-[#C49A59] text-[10px] uppercase tracking-wider inline-flex items-center gap-1 shrink-0">
+                                  <Film className="w-2.5 h-2.5" />
+                                  <span>Video</span>
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-[#130D0A]/60 tabular-nums">
+                              {p.category_name} · <span className="font-semibold text-[#130D0A]">{formatPKR(p.price)}</span>
+                              {p.old_price ? ` (was ${formatPKR(p.old_price)})` : ''} · Stock {p.stock} · {p.images.length} {p.images.length === 1 ? 'img' : 'imgs'}
+                            </p>
+                          </div>
                         </div>
-                        <p className="text-xs text-[#130D0A]/60 tabular-nums">
-                          {p.category_name} · {formatPKR(p.price)} · Stock {p.stock} · {p.images.length} {p.images.length === 1 ? 'img' : 'imgs'}
-                        </p>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isQuickPriceOpen) {
+                                setQuickPriceKey(null);
+                              } else {
+                                setQuickPriceKey(rowKey);
+                                setQuickPriceVal(String(p.price));
+                                setQuickOldPriceVal(p.old_price ? String(p.old_price) : '');
+                                setQuickVideoKey(null);
+                              }
+                            }}
+                            className={`px-2.5 py-1.5 border text-xs font-medium inline-flex items-center gap-1 transition-colors ${
+                              isQuickPriceOpen
+                                ? 'bg-[#4A1019] text-[#F7F0E6] border-[#4A1019]'
+                                : 'border-[#130D0A]/25 text-[#130D0A] hover:bg-[#FAF5EE]'
+                            }`}
+                          >
+                            <Tag className="w-3 h-3" />
+                            <span>Price</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isQuickOpen) {
+                                setQuickVideoKey(null);
+                              } else {
+                                setQuickVideoKey(rowKey);
+                                setQuickVideoInput(p.video_url || '');
+                                setQuickPriceKey(null);
+                              }
+                            }}
+                            className={`px-2.5 py-1.5 border text-xs font-medium inline-flex items-center gap-1 transition-colors ${
+                              isQuickOpen
+                                ? 'bg-[#130D0A] text-[#C49A59] border-[#130D0A]'
+                                : 'border-[#C49A59]/50 text-[#4A1019] hover:bg-[#FAF5EE]'
+                            }`}
+                          >
+                            <Film className="w-3 h-3" />
+                            <span>{p.video_url ? 'Video' : '+ Video'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => startEdit(p)}
+                            className={`px-3 py-1.5 border text-xs font-medium transition-colors ${
+                              isRowBeingEdited
+                                ? 'bg-[#C49A59] text-[#130D0A] border-[#C49A59]'
+                                : 'border-[#130D0A]/25 hover:bg-[#F7F0E6]'
+                            }`}
+                          >
+                            {isRowBeingEdited ? 'Editing' : 'Edit'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteProduct(p)}
+                            className="p-1.5 text-[#130D0A]/60 hover:text-red-700"
+                            aria-label="Delete product"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
+
+                      {isQuickPriceOpen && (
+                        <div className="bg-[#FAF5EE] border border-[#130D0A]/15 p-3 space-y-2">
+                          <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#4A1019]">
+                            Quick Price Update — {p.name}
+                          </span>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <div className="flex-1 min-w-[130px]">
+                              <input
+                                type="number"
+                                min={1}
+                                value={quickPriceVal}
+                                onChange={(e) => setQuickPriceVal(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    handleQuickPriceSave(p);
+                                  }
+                                }}
+                                placeholder="New Price (PKR)"
+                                className="w-full bg-white border border-[#130D0A]/20 px-2.5 py-1.5 text-xs tabular-nums"
+                              />
+                            </div>
+                            <div className="flex-1 min-w-[130px]">
+                              <input
+                                type="number"
+                                min={0}
+                                value={quickOldPriceVal}
+                                onChange={(e) => setQuickOldPriceVal(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    handleQuickPriceSave(p);
+                                  }
+                                }}
+                                placeholder="Old Price (optional)"
+                                className="w-full bg-white border border-[#130D0A]/20 px-2.5 py-1.5 text-xs tabular-nums"
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              disabled={isSavingThisPrice}
+                              onClick={() => handleQuickPriceSave(p)}
+                              className="px-3.5 py-1.5 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] disabled:opacity-50"
+                            >
+                              {isSavingThisPrice ? 'Saving...' : 'Save Price'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setQuickPriceKey(null)}
+                              className="px-2.5 py-1.5 border border-[#130D0A]/20 bg-white text-xs hover:bg-[#F7F0E6]"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {isQuickOpen && (
+                        <div className="bg-[#FAF5EE] border border-[#130D0A]/15 p-3 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#4A1019]">
+                              Instant Firebase Video Update — {p.name}
+                            </span>
+                            <label className="px-2.5 py-1 bg-[#C49A59] text-[#130D0A] text-[11px] font-semibold uppercase tracking-wider cursor-pointer hover:bg-[#DFBA7C] inline-flex items-center gap-1">
+                              <Upload className="w-3 h-3" />
+                              <span>
+                                {isSavingThisRow && uploadingMedia === 'video'
+                                  ? `Uploading... ${uploadProgress}%`
+                                  : 'Upload Video'}
+                              </span>
+                              <input
+                                type="file"
+                                accept="video/*,.mp4,.webm,.mov,.m4v,.ogv,.mkv"
+                                onChange={(e) => handleQuickVideoUpload(p, e)}
+                                className="hidden"
+                              />
+                            </label>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <input
+                              type="text"
+                              value={quickVideoInput}
+                              onChange={(e) => setQuickVideoInput(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  handleQuickVideoSave(p, quickVideoInput);
+                                }
+                              }}
+                              placeholder="Paste YouTube, Google Drive, or MP4 URL..."
+                              className="flex-1 min-w-[180px] bg-white border border-[#130D0A]/20 px-2.5 py-1.5 text-xs"
+                            />
+                            <button
+                              type="button"
+                              disabled={isSavingThisRow}
+                              onClick={() => handleQuickVideoSave(p, quickVideoInput)}
+                              className="px-3 py-1.5 bg-[#130D0A] text-[#C49A59] text-xs font-semibold uppercase tracking-wider hover:bg-[#4A1019] hover:text-white disabled:opacity-50"
+                            >
+                              {isSavingThisRow ? 'Saving...' : 'Save to Firebase'}
+                            </button>
+                            {p.video_url && (
+                              <button
+                                type="button"
+                                disabled={isSavingThisRow}
+                                onClick={() => handleQuickVideoSave(p, '')}
+                                className="px-2.5 py-1.5 border border-[#130D0A]/25 bg-white text-xs text-red-700 hover:bg-red-50 disabled:opacity-50"
+                              >
+                                Remove
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => startEdit(p)}
-                        className="px-3 py-1.5 border border-[#130D0A]/25 text-xs font-medium hover:bg-[#F7F0E6]"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => deleteProduct(p)}
-                        className="p-1.5 text-[#130D0A]/60 hover:text-red-700"
-                        aria-label="Delete product"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
                 {filteredCatalog.length === 0 && (
                   <div className="py-8 text-center space-y-3">
                     <p className="text-xs text-[#130D0A]/60">

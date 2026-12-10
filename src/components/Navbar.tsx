@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Search, User, Heart, ShoppingBag, Menu, X } from 'lucide-react';
 import type { AppRoute, Product } from '../types';
 import { apiFetch, formatPKR } from '../lib/api';
@@ -32,6 +32,20 @@ export function Navbar({
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Product[]>([]);
   const [searching, setSearching] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  const isHome = currentRoute.page === 'home';
+
+  useEffect(() => {
+    function handleScroll() {
+      setScrolled(window.scrollY > 36);
+    }
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  const isTransparent = isHome && !scrolled && !mobileOpen && !searchOpen;
 
   const navItems: Array<{ label: string; route: AppRoute; activeKey: string }> = [
     { label: 'Home', route: { page: 'home' }, activeKey: 'home' },
@@ -69,8 +83,20 @@ export function Navbar({
   }
 
   return (
-    <header className="sticky top-0 z-40 bg-[#130D0A] text-[#F7F0E6] border-b border-[#C49A59]/20">
-      <div className="bg-[#4A1019] text-[#F7F0E6] text-xs tracking-wide py-1.5 px-4 text-center">
+    <header
+      className={`z-40 text-[#F7F0E6] transition-colors duration-300 ${
+        isHome ? 'fixed top-0 inset-x-0' : 'sticky top-0'
+      } ${
+        isTransparent
+          ? 'bg-transparent border-b border-white/10'
+          : 'bg-[#130D0A]/92 backdrop-blur-md border-b border-[#C49A59]/25'
+      }`}
+    >
+      <div
+        className={`text-[#F7F0E6]/95 text-xs tracking-wide py-1.5 px-4 text-center transition-colors duration-300 ${
+          isTransparent ? 'bg-transparent border-b border-white/10' : 'bg-[#4A1019]'
+        }`}
+      >
         <span>{announcement || 'Free Shipping Across Pakistan | Easy Returns Within 7 Days'}</span>
       </div>
 

@@ -1101,7 +1101,7 @@ app.post('/api/admin/upload', requireAnyAdmin, (req, res) => {
   res.status(201).json({ url: `/uploads/${finalName}` });
 });
 
-app.post('/api/admin/products', requireAdmin, (req, res) => {
+app.post('/api/admin/products', requireAnyAdmin, (req, res) => {
   const b = req.body as Record<string, unknown>;
   const name = String(b.name || '').trim();
   const categoryId = Number(b.category_id || 1);
@@ -1159,9 +1159,20 @@ app.post('/api/admin/products', requireAdmin, (req, res) => {
   res.status(201).json({ id: productId });
 });
 
-app.put('/api/admin/products/:id', requireAdmin, (req, res) => {
+app.put('/api/admin/products/:id', requireAnyAdmin, (req, res) => {
   const id = Number(req.params.id);
   const b = req.body as Record<string, unknown>;
+  const name = String(b.name || '').trim();
+  const price = Number(b.price || 0);
+  if (!Number.isFinite(id) || id <= 0 || !name || !Number.isFinite(price) || price <= 0) {
+    res.status(400).json({ error: 'Valid product ID, name, and positive PKR price are required.' });
+    return;
+  }
+  const existing = db.prepare('SELECT id FROM products WHERE id = ?').get(id);
+  if (!existing) {
+    res.status(404).json({ error: 'Product not found.' });
+    return;
+  }
   db.prepare(
     `UPDATE products SET
       category_id = ?, name = ?, brand = ?, price = ?, old_price = ?, discount_percent = ?,
@@ -1171,12 +1182,12 @@ app.put('/api/admin/products/:id', requireAdmin, (req, res) => {
      WHERE id = ?`
   ).run(
     Number(b.category_id || 1),
-    String(b.name || '').trim(),
-    String(b.brand || 'House of Rashid'),
-    Number(b.price || 0),
-    b.old_price ? Number(b.old_price) : null,
-    Number(b.discount_percent || 0),
-    Math.max(0, Number(b.stock ?? 0)),
+    name,
+    String(b.brand || 'House of Rashid').trim() || 'House of Rashid',
+    Math.round(price),
+    b.old_price !== null && b.old_price !== undefined && b.old_price !== '' ? Math.round(Number(b.old_price)) : null,
+    Math.max(0, Math.min(95, Math.round(Number(b.discount_percent || 0)))),
+    Math.max(0, Math.round(Number(b.stock ?? 0))),
     String(b.gender || 'Unisex'),
     String(b.sub_collection || ''),
     String(b.fragrance_family || ''),
@@ -1184,8 +1195,8 @@ app.put('/api/admin/products/:id', requireAdmin, (req, res) => {
     String(b.bag_type || ''),
     String(b.color || ''),
     String(b.scent_notes || ''),
-    String(b.short_description || ''),
-    String(b.description || ''),
+    String(b.short_description || name),
+    String(b.description || b.short_description || name),
     b.featured ? 1 : 0,
     b.is_best_seller ? 1 : 0,
     b.is_new_arrival ? 1 : 0,
@@ -1202,7 +1213,7 @@ app.put('/api/admin/products/:id', requireAdmin, (req, res) => {
   res.json({ ok: true });
 });
 
-app.delete('/api/admin/products/:id', requireAdmin, (req, res) => {
+app.delete('/api/admin/products/:id', requireAnyAdmin, (req, res) => {
   db.prepare('DELETE FROM products WHERE id = ?').run(Number(req.params.id));
   res.json({ ok: true });
 });
