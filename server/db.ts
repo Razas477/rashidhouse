@@ -186,7 +186,7 @@ export function initDatabase() {
     const insertCat = db.prepare(
       'INSERT INTO categories (id, name, slug, description, banner_image, display_order) VALUES (?, ?, ?, ?, ?, ?)'
     );
-    insertCat.run(1, 'Perfumes', 'perfumes', 'Extrait and Eau de Parfum creations crafted around rare oud, ambergris, damask rose, and sunlit citrus.', '/assets/aistudio/image_1e31980a.png', 1);
+    insertCat.run(1, 'Perfumes', 'perfumes', 'Extrait and Eau de Parfum creations crafted around rare oud, ambergris, damask rose, and sunlit citrus.', '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM__1__28e86391.jpeg', 1);
     insertCat.run(2, 'Watches', 'watches', 'Precision dress and chronograph timepieces forged in brushed steel, rose gold PVD, and sapphire crystal.', '/assets/images/showcase-watch-banner.jpg', 2);
     insertCat.run(3, 'Bags', 'bags', 'Structured top-handle satchels, Saffiano leather totes, and evening clutches finished with gold-plated clasps.', '/assets/images/showcase-bag-banner.jpg', 3);
   }
@@ -210,11 +210,11 @@ export function initDatabase() {
       number, string, string, string, string, string, string,
       string, string, string, number, number, number, number, number, number, string[]
     ]> = [
-      [1, 1, 'Deep Ember', 'deep-ember', 'House of Rashid', 'HR-PRF-001', 5499, 6874, 20, 42, 'Men', 'Signature Extrait', 'Amber', '', '', 'Mahogany Brown', 'Amber Resin · Smoked Oud · Warm Spice', 'Rich mahogany-glass extrait blending smoked agarwood, spiced cardamom, and glowing amber.', 'Deep Ember opens with warm cardamom and roasted pink pepper before unfolding into smoked oud, cedarwood, and deep amber resin. Presented in our signature mahogany keepsake cylinder.', 1, 1, 1, 4.96, 124, 0, ['/assets/aistudio/image_8f55f7f1.png']],
-      [2, 1, 'Sharp Horizon', 'sharp-horizon', 'House of Rashid', 'HR-PRF-002', 5999, 7499, 20, 35, 'Men', 'Signature Extrait', 'Woody', '', '', 'Cobalt Blue', 'Black Pepper · Cedarwood · Crisp Vetiver', 'Bold cobalt-blue fragrance crafted for crisp, commanding presence.', 'Sharp Horizon pairs crisp Calabrian bergamot and cracked black pepper with dry Atlas cedar and Haitian vetiver. Presented in our royal cobalt cylinder.', 1, 1, 0, 4.93, 98, 0, ['/assets/aistudio/image_1e31980a.png', '/assets/aistudio/image_1f519055.png']],
-      [3, 1, 'Roseveil', 'roseveil', 'House of Rashid', 'HR-PRF-003', 4999, 6023, 17, 28, 'Women', 'Atelier Privé', 'Floral', '', '', 'Crimson', 'Damask Rose · Green Fig · Velvet Musk', 'Lush crimson-glass damask rose and soft botanicals veiled in cashmere musk.', 'Roseveil balances dew-fresh botanicals and velvety damask rose over creamy sandalwood and soft skin musk. Presented in our crimson velvet cylinder.', 1, 1, 1, 4.91, 86, 0, ['/assets/aistudio/Modify_box_logo_and_bottle_ff9d2069_d7189d78.jpg']],
-      [4, 1, 'Prism Dew', 'prism-dew', 'House of Rashid', 'HR-PRF-004', 4499, 5293, 15, 50, 'Women', 'Atelier Privé', 'Fresh', '', '', 'Emerald Teal', 'Pink Peony · White Tea · Luminous Musk', 'Luminous emerald-glass fragrance of fresh white tea blossom, crisp green dew, and musk.', 'Prism Dew captures effortless daytime grace with radiant botanical dew, white tea mist, and crystalline musk. Presented in our emerald-teal cylinder.', 1, 1, 1, 4.90, 72, 0, ['/assets/aistudio/image_4db1c896.png']],
-      [5, 1, 'Royal Ridge', 'royal-ridge', 'House of Rashid', 'HR-PRF-005', 5199, 6264, 17, 31, 'Unisex', 'Royal Reserve', 'Oriental', '', '', 'Charcoal Obsidian', 'Kashmiri Saffron · Royal Oud · Tonka', 'Regal obsidian-matte extrait weaving saffron threads through warm oud and tonka.', 'Royal Ridge layers golden saffron and lavender over aged royal oud, roasted tonka bean, and warm ambergris. Presented in our slate-charcoal cylinder.', 1, 1, 0, 4.95, 64, 0, ['/assets/aistudio/Apply_sticker_and_change_background_14f14cd5_7a3aae47.jpg']],
+      [1, 1, 'Deep Ember', 'deep-ember', 'House of Rashid', 'HR-PRF-001', 5499, 6874, 20, 42, 'Men', 'Signature Extrait', 'Amber', '', '', 'Mahogany Brown', 'Amber Resin · Smoked Oud · Warm Spice', 'Rich mahogany-glass extrait blending smoked agarwood, spiced cardamom, and glowing amber.', 'Deep Ember opens with warm cardamom and roasted pink pepper before unfolding into smoked oud, cedarwood, and deep amber resin. Presented in our signature mahogany keepsake cylinder.', 1, 1, 1, 4.96, 124, 0, ['/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.01_PM_543357fd.jpeg', '/assets/aistudio/image_8f55f7f1.png']],
+      [2, 1, 'Sharp Horizon', 'sharp-horizon', 'House of Rashid', 'HR-PRF-002', 5999, 7499, 20, 35, 'Men', 'Signature Extrait', 'Woody', '', '', 'Cobalt Blue', 'Black Pepper · Cedarwood · Crisp Vetiver', 'Bold cobalt-blue fragrance crafted for crisp, commanding presence.', 'Sharp Horizon pairs crisp Calabrian bergamot and cracked black pepper with dry Atlas cedar and Haitian vetiver. Presented in our royal cobalt cylinder.', 1, 1, 0, 4.93, 98, 0, ['/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM__1__28e86391.jpeg', '/assets/aistudio/image_1e31980a.png', '/assets/aistudio/image_1f519055.png']],
+      [3, 1, 'Roseveil', 'roseveil', 'House of Rashid', 'HR-PRF-003', 4999, 6023, 17, 28, 'Women', 'Atelier Privé', 'Floral', '', '', 'Crimson', 'Damask Rose · Green Fig · Velvet Musk', 'Lush crimson-glass damask rose and soft botanicals veiled in cashmere musk.', 'Roseveil balances dew-fresh botanicals and velvety damask rose over creamy sandalwood and soft skin musk. Presented in our crimson velvet cylinder.', 1, 1, 1, 4.91, 86, 0, ['/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.02_PM_ec6d673c.jpeg', '/assets/aistudio/Modify_box_logo_and_bottle_ff9d2069_d7189d78.jpg']],
+      [4, 1, 'Prism Dew', 'prism-dew', 'House of Rashid', 'HR-PRF-004', 4499, 5293, 15, 50, 'Women', 'Atelier Privé', 'Fresh', '', '', 'Emerald Teal', 'Pink Peony · White Tea · Luminous Musk', 'Luminous emerald-glass fragrance of fresh white tea blossom, crisp green dew, and musk.', 'Prism Dew captures effortless daytime grace with radiant botanical dew, white tea mist, and crystalline musk. Presented in our emerald-teal cylinder.', 1, 1, 1, 4.90, 72, 0, ['/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.01_PM__1__9221c67c.jpeg', '/assets/aistudio/image_4db1c896.png']],
+      [5, 1, 'Royal Ridge', 'royal-ridge', 'House of Rashid', 'HR-PRF-005', 5199, 6264, 17, 31, 'Unisex', 'Royal Reserve', 'Oriental', '', '', 'Charcoal Obsidian', 'Kashmiri Saffron · Royal Oud · Tonka', 'Regal obsidian-matte extrait weaving saffron threads through warm oud and tonka.', 'Royal Ridge layers golden saffron and lavender over aged royal oud, roasted tonka bean, and warm ambergris. Presented in our slate-charcoal cylinder.', 1, 1, 0, 4.95, 64, 0, ['/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM_452e6cc2.jpeg', '/assets/aistudio/Apply_sticker_and_change_background_14f14cd5_7a3aae47.jpg']],
       [17, 2, 'Azure Integrated Steel Watch', 'azure-integrated-steel-watch', 'House of Rashid Horology', 'HR-WTC-006', 14999, 17650, 15, 20, 'Men', 'Premium Watches', '', 'Dress', '', 'Blue', 'Sunburst Blue Dial · Integrated Steel Bracelet · Date', 'Brushed 316L integrated steel bracelet watch with deep sunburst blue dial.', 'Precision everyday luxury featuring an integrated brushed stainless steel bracelet, luminous baton indices, and a crisp date aperture at 3 o’clock.', 0, 0, 1, 4.95, 31, 0, ['/assets/aistudio/image_8f37d043.png']],
       [21, 3, 'Ivory Structured Satchel', 'ivory-structured-satchel', 'House of Rashid Atelier', 'HR-BAG-006', 23999, 28500, 16, 20, 'Women', 'Handbags', '', '', 'Handbags', 'Cream', 'Warm Ivory Leather · Gold Clasps · Crossbody Strap', 'Tailored ivory top-handle satchel with detachable crossbody strap and gold hardware.', 'Clean trapeze silhouette crafted in supple cream-ivory leather with rolled twin handles, reinforced stitching, and versatile shoulder carry.', 1, 0, 1, 4.94, 37, 0, ['/assets/aistudio/image_965e6cba.png']],
       [22, 3, 'Cognac Atelier Tote & Pouch Set', 'cognac-atelier-tote-set', 'House of Rashid Atelier', 'HR-BAG-007', 26999, 31999, 16, 18, 'Women', 'Tote Bags', '', '', 'Tote Bags', 'Cognac', 'Smooth Cognac Leather · Matching Zip Pouch', 'Generous cognac leather tote accompanied by a matching zippered cosmetic pouch.', 'Designed for effortless work-to-weekend transitions with tall flat shoulder straps, structured side gussets, and a coordinated zip pouch.', 1, 0, 1, 4.93, 44, 0, ['/assets/aistudio/image_445a9ec5.png']],
@@ -266,11 +266,11 @@ export function initDatabase() {
   const legacyCheck = db.prepare("SELECT id FROM products WHERE id = 1 AND slug = 'rashid-noir'").get();
   if (legacyCheck) {
     const sampleUpdates: Array<[number, string, string, string, string, string, string, string, string]> = [
-      [1, 'Deep Ember', 'deep-ember', 'Amber', 'Men', 'Amber Resin · Smoked Oud · Warm Spice', 'Rich mahogany-glass extrait blending smoked agarwood, spiced cardamom, and glowing amber.', 'Deep Ember opens with warm cardamom and roasted pink pepper before unfolding into smoked oud, cedarwood, and deep amber resin.', '/assets/aistudio/image_8f55f7f1.png'],
-      [2, 'Sharp Horizon', 'sharp-horizon', 'Woody', 'Men', 'Black Pepper · Cedarwood · Crisp Vetiver', 'Bold cobalt-blue fragrance crafted for crisp, commanding presence.', 'Sharp Horizon pairs crisp Calabrian bergamot and cracked black pepper with dry Atlas cedar and Haitian vetiver.', '/assets/aistudio/image_1e31980a.png'],
-      [3, 'Roseveil', 'roseveil', 'Floral', 'Women', 'Damask Rose · Green Fig · Velvet Musk', 'Lush crimson-glass damask rose and soft botanicals veiled in cashmere musk.', 'Roseveil balances dew-fresh botanicals and velvety damask rose over creamy sandalwood and soft skin musk.', '/assets/aistudio/Modify_box_logo_and_bottle_ff9d2069_d7189d78.jpg'],
-      [4, 'Prism Dew', 'prism-dew', 'Fresh', 'Women', 'Pink Peony · White Tea · Luminous Musk', 'Luminous emerald-glass fragrance of fresh white tea blossom, crisp green dew, and musk.', 'Prism Dew captures effortless daytime grace with radiant botanical dew, white tea mist, and crystalline musk.', '/assets/aistudio/image_4db1c896.png'],
-      [5, 'Royal Ridge', 'royal-ridge', 'Oriental', 'Unisex', 'Kashmiri Saffron · Royal Oud · Tonka', 'Regal obsidian-matte extrait weaving saffron threads through warm oud and tonka.', 'Royal Ridge layers golden saffron and lavender over aged royal oud, roasted tonka bean, and warm ambergris.', '/assets/aistudio/Apply_sticker_and_change_background_14f14cd5_7a3aae47.jpg'],
+      [1, 'Deep Ember', 'deep-ember', 'Amber', 'Men', 'Amber Resin · Smoked Oud · Warm Spice', 'Rich mahogany-glass extrait blending smoked agarwood, spiced cardamom, and glowing amber.', 'Deep Ember opens with warm cardamom and roasted pink pepper before unfolding into smoked oud, cedarwood, and deep amber resin.', '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.01_PM_543357fd.jpeg'],
+      [2, 'Sharp Horizon', 'sharp-horizon', 'Woody', 'Men', 'Black Pepper · Cedarwood · Crisp Vetiver', 'Bold cobalt-blue fragrance crafted for crisp, commanding presence.', 'Sharp Horizon pairs crisp Calabrian bergamot and cracked black pepper with dry Atlas cedar and Haitian vetiver.', '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM__1__28e86391.jpeg'],
+      [3, 'Roseveil', 'roseveil', 'Floral', 'Women', 'Damask Rose · Green Fig · Velvet Musk', 'Lush crimson-glass damask rose and soft botanicals veiled in cashmere musk.', 'Roseveil balances dew-fresh botanicals and velvety damask rose over creamy sandalwood and soft skin musk.', '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.02_PM_ec6d673c.jpeg'],
+      [4, 'Prism Dew', 'prism-dew', 'Fresh', 'Women', 'Pink Peony · White Tea · Luminous Musk', 'Luminous emerald-glass fragrance of fresh white tea blossom, crisp green dew, and musk.', 'Prism Dew captures effortless daytime grace with radiant botanical dew, white tea mist, and crystalline musk.', '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.01_PM__1__9221c67c.jpeg'],
+      [5, 'Royal Ridge', 'royal-ridge', 'Oriental', 'Unisex', 'Kashmiri Saffron · Royal Oud · Tonka', 'Regal obsidian-matte extrait weaving saffron threads through warm oud and tonka.', 'Royal Ridge layers golden saffron and lavender over aged royal oud, roasted tonka bean, and warm ambergris.', '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM_452e6cc2.jpeg'],
     ];
     const updP = db.prepare('UPDATE products SET name = ?, slug = ?, fragrance_family = ?, gender = ?, scent_notes = ?, short_description = ?, description = ?, is_sample = 0 WHERE id = ?');
     const delImg = db.prepare('DELETE FROM product_images WHERE product_id = ?');
@@ -282,40 +282,61 @@ export function initDatabase() {
     }
   }
 
-  // Upgrade earlier WhatsApp / studio perfume images (ids 1..5) in existing SQLite DBs to latest photos
+  // Upgrade earlier WhatsApp / studio perfume images (ids 1..5) in existing SQLite DBs:
+  // make new mountain photos primary and preserve existing studio photos as side gallery images
   const perfumeBottleUpdates: Array<[number, string[]]> = [
-    [1, ['/assets/aistudio/image_8f55f7f1.png']],
-    [2, ['/assets/aistudio/image_1e31980a.png', '/assets/aistudio/image_1f519055.png']],
-    [3, ['/assets/aistudio/Modify_box_logo_and_bottle_ff9d2069_d7189d78.jpg']],
-    [4, ['/assets/aistudio/image_4db1c896.png']],
-    [5, ['/assets/aistudio/Apply_sticker_and_change_background_14f14cd5_7a3aae47.jpg']],
+    [1, ['/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.01_PM_543357fd.jpeg', '/assets/aistudio/image_8f55f7f1.png']],
+    [2, ['/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM__1__28e86391.jpeg', '/assets/aistudio/image_1e31980a.png', '/assets/aistudio/image_1f519055.png']],
+    [3, ['/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.02_PM_ec6d673c.jpeg', '/assets/aistudio/Modify_box_logo_and_bottle_ff9d2069_d7189d78.jpg']],
+    [4, ['/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.01_PM__1__9221c67c.jpeg', '/assets/aistudio/image_4db1c896.png']],
+    [5, ['/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM_452e6cc2.jpeg', '/assets/aistudio/Apply_sticker_and_change_background_14f14cd5_7a3aae47.jpg']],
   ];
-  const hasLegacyPerfumeImg = db.prepare(
-    `SELECT COUNT(*) as c FROM product_images WHERE product_id = ? AND (
-      image_url LIKE '%WhatsApp_Image_2026-12-07%' OR
-      image_url LIKE '%Add_brown_logo_2a740327%' OR
-      image_url LIKE '%Applying_blue_sticker_on_bottle_c77fae1a%' OR
-      image_url LIKE '%Modify_box_logo_and_bottle_30bbc25c%'
-    )`
+  const outdatedPerfumeMarkers = [
+    'WhatsApp_Image_2026-12-07',
+    'Add_brown_logo_2a740327',
+    'Applying_blue_sticker_on_bottle_c77fae1a',
+    'Modify_box_logo_and_bottle_30bbc25c',
+  ];
+  const priorDefaultPerfumePrimaryUrls = new Set([
+    '/assets/aistudio/image_8f55f7f1.png',
+    '/assets/aistudio/image_1e31980a.png',
+    '/assets/aistudio/Modify_box_logo_and_bottle_ff9d2069_d7189d78.jpg',
+    '/assets/aistudio/image_4db1c896.png',
+    '/assets/aistudio/Apply_sticker_and_change_background_14f14cd5_7a3aae47.jpg',
+  ]);
+  const getPerfImgs = db.prepare(
+    'SELECT image_url FROM product_images WHERE product_id = ? ORDER BY is_primary DESC, sort_order ASC, id ASC'
   );
   const delPerfImg = db.prepare('DELETE FROM product_images WHERE product_id = ?');
   const insPerfImg = db.prepare(
     'INSERT INTO product_images (product_id, image_url, is_primary, sort_order) VALUES (?, ?, ?, ?)'
   );
   for (const [pid, newImgs] of perfumeBottleUpdates) {
-    const legacyRow = hasLegacyPerfumeImg.get(pid) as { c: number };
-    if (legacyRow.c > 0) {
+    const existingRows = getPerfImgs.all(pid) as Array<{ image_url: string }>;
+    const existingUrls = existingRows.map((r) => r.image_url);
+    const hasOutdated = existingUrls.some((url) =>
+      outdatedPerfumeMarkers.some((marker) => url.includes(marker))
+    );
+    const usesPriorDefaultPrimary =
+      existingUrls.length > 0 && priorDefaultPerfumePrimaryUrls.has(existingUrls[0]);
+    const hasNewMain = existingUrls.includes(newImgs[0]);
+    if (!hasNewMain && (existingUrls.length === 0 || hasOutdated || usesPriorDefaultPrimary)) {
+      const keptExisting = existingUrls.filter(
+        (url) => !outdatedPerfumeMarkers.some((marker) => url.includes(marker))
+      );
+      const mergedImgs = Array.from(new Set([...newImgs, ...keptExisting]));
       delPerfImg.run(pid);
-      newImgs.forEach((imgUrl, idx) => {
+      mergedImgs.forEach((imgUrl, idx) => {
         insPerfImg.run(pid, imgUrl, idx === 0 ? 1 : 0, idx + 1);
       });
     }
   }
   db.prepare(
-    `UPDATE categories SET banner_image = '/assets/aistudio/image_1e31980a.png'
+    `UPDATE categories SET banner_image = '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM__1__28e86391.jpeg'
      WHERE slug = 'perfumes' AND (
        banner_image LIKE '%WhatsApp_Image_2026-12-07%' OR
-       banner_image LIKE '%Applying_blue_sticker_on_bottle_c77fae1a%'
+       banner_image LIKE '%Applying_blue_sticker_on_bottle_c77fae1a%' OR
+       banner_image = '/assets/aistudio/image_1e31980a.png'
      )`
   ).run();
 

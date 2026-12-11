@@ -94,11 +94,27 @@ const REMOVED_SAMPLE_SLUGS = new Set([
 ]);
 
 const UPDATED_PERFUME_IMAGES: Record<string, string[]> = {
-  'deep-ember': ['/assets/aistudio/image_8f55f7f1.png'],
-  'sharp-horizon': ['/assets/aistudio/image_1e31980a.png', '/assets/aistudio/image_1f519055.png'],
-  roseveil: ['/assets/aistudio/Modify_box_logo_and_bottle_ff9d2069_d7189d78.jpg'],
-  'prism-dew': ['/assets/aistudio/image_4db1c896.png'],
-  'royal-ridge': ['/assets/aistudio/Apply_sticker_and_change_background_14f14cd5_7a3aae47.jpg'],
+  'deep-ember': [
+    '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.01_PM_543357fd.jpeg',
+    '/assets/aistudio/image_8f55f7f1.png',
+  ],
+  'sharp-horizon': [
+    '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM__1__28e86391.jpeg',
+    '/assets/aistudio/image_1e31980a.png',
+    '/assets/aistudio/image_1f519055.png',
+  ],
+  roseveil: [
+    '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.02_PM_ec6d673c.jpeg',
+    '/assets/aistudio/Modify_box_logo_and_bottle_ff9d2069_d7189d78.jpg',
+  ],
+  'prism-dew': [
+    '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.01_PM__1__9221c67c.jpeg',
+    '/assets/aistudio/image_4db1c896.png',
+  ],
+  'royal-ridge': [
+    '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM_452e6cc2.jpeg',
+    '/assets/aistudio/Apply_sticker_and_change_background_14f14cd5_7a3aae47.jpg',
+  ],
 };
 
 const OUTDATED_PERFUME_MARKERS = [
@@ -107,6 +123,14 @@ const OUTDATED_PERFUME_MARKERS = [
   'Applying_blue_sticker_on_bottle_c77fae1a',
   'Modify_box_logo_and_bottle_30bbc25c',
 ];
+
+const PRIOR_PRIMARY_PERFUME_IMAGES = new Set([
+  '/assets/aistudio/image_8f55f7f1.png',
+  '/assets/aistudio/image_1e31980a.png',
+  '/assets/aistudio/Modify_box_logo_and_bottle_ff9d2069_d7189d78.jpg',
+  '/assets/aistudio/image_4db1c896.png',
+  '/assets/aistudio/Apply_sticker_and_change_background_14f14cd5_7a3aae47.jpg',
+]);
 
 const LEGACY_CATALOG_PRICE_UPGRADES: Record<
   string,
@@ -169,13 +193,23 @@ function mapDocToProduct(docId: string, data: Record<string, unknown>): Product 
   const rawPrimary =
     typeof data.primary_image === 'string' && data.primary_image
       ? data.primary_image
-      : rawImageUrls[0] || '/assets/aistudio/image_8f55f7f1.png';
+      : rawImageUrls[0] || '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.01_PM_543357fd.jpeg';
 
   const hasLegacyPerfumeUrl =
     OUTDATED_PERFUME_MARKERS.some((m) => rawPrimary.includes(m)) ||
     rawImageUrls.some((u) => OUTDATED_PERFUME_MARKERS.some((m) => u.includes(m)));
-  const imageUrls = upgradedGallery && hasLegacyPerfumeUrl ? upgradedGallery : rawImageUrls;
-  const primary = upgradedGallery && hasLegacyPerfumeUrl ? upgradedGallery[0] : rawPrimary;
+  const usesPriorPrimary =
+    Boolean(upgradedGallery) &&
+    rawPrimary !== upgradedGallery![0] &&
+    (hasLegacyPerfumeUrl || PRIOR_PRIMARY_PERFUME_IMAGES.has(rawPrimary));
+
+  const keptExistingUrls = rawImageUrls.filter(
+    (u) => !OUTDATED_PERFUME_MARKERS.some((m) => u.includes(m))
+  );
+  const imageUrls = usesPriorPrimary
+    ? Array.from(new Set([...upgradedGallery!, ...keptExistingUrls]))
+    : rawImageUrls;
+  const primary = usesPriorPrimary ? upgradedGallery![0] : rawPrimary;
 
   const rawPrice = Number(data.price) || 0;
   const rawDiscount = Number(data.discount_percent) || 0;
@@ -1197,7 +1231,7 @@ export async function seedCatalogToFirestore(payload: {
             name: 'Perfumes',
             slug: 'perfumes',
             description: 'Extrait and Eau de Parfum creations crafted around rare oud and damask rose.',
-            banner_image: '/assets/aistudio/image_1e31980a.png',
+            banner_image: '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM__1__28e86391.jpeg',
             display_order: 1,
           },
           {
@@ -1252,9 +1286,14 @@ export async function seedCatalogToFirestore(payload: {
     const existingData = existingProdMap.get(prodSlug);
     if (existingData) {
       const existingPrimary = String(existingData.primary_image || '');
+      const existingUrls = Array.isArray(existingData.imageUrls)
+        ? existingData.imageUrls.filter((u): u is string => typeof u === 'string' && u.length > 0)
+        : [];
       const needsPerfumePhotoUpgrade =
         Boolean(UPDATED_PERFUME_IMAGES[prodSlug]) &&
-        OUTDATED_PERFUME_MARKERS.some((m) => existingPrimary.includes(m));
+        existingPrimary !== urls[0] &&
+        (OUTDATED_PERFUME_MARKERS.some((m) => existingPrimary.includes(m)) ||
+          PRIOR_PRIMARY_PERFUME_IMAGES.has(existingPrimary));
       const catalogPricingUpgrade = matchesLegacyCatalogPricing(
         prodSlug,
         Number(existingData.price) || 0,
@@ -1265,8 +1304,12 @@ export async function seedCatalogToFirestore(payload: {
           updatedAt: serverTimestamp(),
         };
         if (needsPerfumePhotoUpgrade) {
-          patch.primary_image = clampStr(prod.primary_image || urls[0], 500);
-          patch.imageUrls = urls;
+          const keptUrls = existingUrls.filter(
+            (u) => !OUTDATED_PERFUME_MARKERS.some((m) => u.includes(m))
+          );
+          const mergedUrls = Array.from(new Set([...urls, ...keptUrls])).slice(0, 8);
+          patch.primary_image = clampStr(prod.primary_image || mergedUrls[0], 500);
+          patch.imageUrls = mergedUrls;
         }
         if (catalogPricingUpgrade) {
           patch.price = Number(prod.price);
@@ -1389,7 +1432,7 @@ export async function saveProductInFirestore(params: {
   const urls =
     params.images.length > 0
       ? params.images.map((u) => clampStr(u, 500)).filter(Boolean).slice(0, 8)
-      : ['/assets/aistudio/image_8f55f7f1.png'];
+      : ['/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.01_PM_543357fd.jpeg'];
   const cleanVideoUrl = clampStr(params.video_url || '', 500);
   const cleanPrice = Math.max(1, Math.min(50000000, Math.round(Number(params.price) || 1)));
   const cleanOldPrice =
@@ -1561,7 +1604,7 @@ export async function updateProductPriceInFirestore(
       const imageUrls =
         product.images && product.images.length > 0
           ? product.images.map((i) => clampStr(i.image_url, 500)).filter(Boolean).slice(0, 8)
-          : [clampStr(product.primary_image || '/assets/aistudio/image_8f55f7f1.png', 500)];
+          : [clampStr(product.primary_image || '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.01_PM_543357fd.jpeg', 500)];
       await setDoc(docRef, {
         numericId: Math.max(1, Number(product.id) || Date.now()),
         category_id: Number(product.category_id) || 1,
@@ -1623,7 +1666,7 @@ export async function updateProductVideoInFirestore(
       const imageUrls =
         product.images && product.images.length > 0
           ? product.images.map((i) => clampStr(i.image_url, 500)).filter(Boolean).slice(0, 8)
-          : [clampStr(product.primary_image || '/assets/aistudio/image_8f55f7f1.png', 500)];
+          : [clampStr(product.primary_image || '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.01_PM_543357fd.jpeg', 500)];
       await setDoc(docRef, {
         numericId: Number(product.id) || Date.now(),
         category_id: Number(product.category_id) || 1,

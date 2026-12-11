@@ -177,7 +177,7 @@ export function HomePage({
           }`}
         >
           <img
-            src="/assets/aistudio/image_1e31980a.png"
+            src="/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM__1__28e86391.jpeg"
             alt="Signature Perfumes"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover opacity-70 transition-transform duration-500 group-hover:scale-105"

@@ -99,7 +99,7 @@ interface AdminDashboardPageProps {
 }
 
 const DEFAULT_PERFUME_IMAGE =
-  '/assets/aistudio/image_8f55f7f1.png';
+  '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.01_PM_543357fd.jpeg';
 
 export function AdminDashboardPage({
   firebaseUser,

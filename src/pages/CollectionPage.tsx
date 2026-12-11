@@ -18,7 +18,7 @@ const CATEGORY_META = {
   perfumes: {
     title: 'Perfume Collection',
     subtitle: 'Find Your Signature Scent — Men’s, Women’s & Unisex Extraits',
-    banner: '/assets/aistudio/image_1e31980a.png',
+    banner: '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM__1__28e86391.jpeg',
     subCollections: ['All', 'Men', 'Women', 'Unisex', 'Best Sellers', 'New Arrivals'],
   },
   watches: {
