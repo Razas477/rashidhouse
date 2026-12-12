@@ -42,7 +42,7 @@ function upsertJsonLd(payload: Record<string, unknown> | Array<Record<string, un
 }
 
 function toAbsoluteUrl(origin: string, urlOrPath: string): string {
-  if (!urlOrPath) return `${origin}/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM__1__28e86391.jpeg`;
+  if (!urlOrPath) return `${origin}/assets/perfumes/sharp-horizon-set.jpg`;
   if (/^https?:\/\//i.test(urlOrPath)) return urlOrPath;
   return `${origin}${urlOrPath.startsWith('/') ? '' : '/'}${urlOrPath}`;
 }
@@ -54,7 +54,7 @@ export function buildSeoForRoute(
 ): SeoMeta {
   const defaultImg = toAbsoluteUrl(
     origin,
-    '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM__1__28e86391.jpeg'
+    '/assets/perfumes/sharp-horizon-set.jpg'
   );
   const canonicalUrl = `${origin}${routeToPath(route)}`;
 

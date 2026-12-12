@@ -249,7 +249,7 @@ export function HomePage({
                 }`}
               >
                 <img
-                  src="/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM__1__28e86391.jpeg"
+                  src="/assets/perfumes/sharp-horizon-set.jpg"
                   alt="Signature Perfumes"
                   loading="lazy"
                   decoding="async"

@@ -22,7 +22,8 @@ export function ProductCard({
   navigate,
   animateIndex,
 }: ProductCardProps) {
-  const [imgFailed, setImgFailed] = useState(false);
+  const [failedPrimarySrc, setFailedPrimarySrc] = useState<string | null>(null);
+  const [failedSecondarySrc, setFailedSecondarySrc] = useState<string | null>(null);
 
   const animStyle =
     animateIndex !== undefined
@@ -32,6 +33,13 @@ export function ProductCard({
   const productRoute: AppRoute = { page: 'product', slug: product.slug };
   const productHref = routeToPath(productRoute);
   const displayName = product.name.replace(' (Sample)', '');
+  const isPerfume = product.category_slug === 'perfumes';
+  const primaryImage = product.primary_image || product.images?.[0]?.image_url || '';
+  const secondaryImage =
+    product.images?.find((img) => img.image_url && img.image_url !== primaryImage)?.image_url || '';
+  const imgFailed = !primaryImage || failedPrimarySrc === primaryImage;
+  const secondaryFailed = !secondaryImage || failedSecondarySrc === secondaryImage;
+  const hasHoverSwap = Boolean(secondaryImage && !secondaryFailed);
 
   return (
     <article
@@ -40,25 +48,54 @@ export function ProductCard({
         animateIndex !== undefined ? 'product-enter-ltr' : ''
       }`}
     >
-      <div className="relative aspect-square sm:aspect-[4/3] bg-[#F4ECE0] overflow-hidden">
+      <div
+        className={`group/media relative aspect-square sm:aspect-[4/3] ${
+          isPerfume ? 'bg-[#F6F5F1]' : 'bg-[#F4ECE0]'
+        } overflow-hidden`}
+      >
         <a
           href={productHref}
           onClick={(e) => handleLinkClick(e, productRoute, navigate)}
-          className="w-full h-full block text-left"
+          className="w-full h-full block text-left relative"
           aria-label={`View ${displayName}`}
         >
-          {!imgFailed && product.primary_image ? (
-            <img
-              src={product.primary_image}
-              alt={displayName}
-              width={800}
-              height={600}
-              loading="lazy"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              onError={() => setImgFailed(true)}
-              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
-            />
+          {!imgFailed ? (
+            <>
+              <img
+                key={`${product.id}-${primaryImage}`}
+                src={primaryImage}
+                alt={displayName}
+                width={800}
+                height={600}
+                loading="lazy"
+                decoding="async"
+                referrerPolicy="no-referrer"
+                onError={() => setFailedPrimarySrc(primaryImage)}
+                className={`w-full h-full ${
+                  isPerfume ? 'object-contain bg-[#F6F5F1] p-1 sm:p-1.5' : 'object-cover'
+                } transition-all duration-300 ${
+                  hasHoverSwap
+                    ? 'group-hover/media:opacity-0 group-focus-within/media:opacity-0'
+                    : 'group-hover/media:scale-[1.04]'
+                }`}
+              />
+              {hasHoverSwap && (
+                <img
+                  key={`${product.id}-${secondaryImage}`}
+                  src={secondaryImage}
+                  alt={`${displayName} box presentation`}
+                  width={800}
+                  height={600}
+                  loading="lazy"
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  onError={() => setFailedSecondarySrc(secondaryImage)}
+                  className={`absolute inset-0 w-full h-full ${
+                    isPerfume ? 'object-contain bg-[#F6F5F1] p-1 sm:p-1.5' : 'object-cover'
+                  } opacity-0 transition-all duration-300 group-hover/media:opacity-100 group-hover/media:scale-[1.02] group-focus-within/media:opacity-100`}
+                />
+              )}
+            </>
           ) : (
             <div className="w-full h-full flex flex-col items-center justify-center bg-[#1E1410] text-[#DFBA7C] p-3 text-center">
               <span className="font-serif text-sm font-semibold">{product.category_name}</span>

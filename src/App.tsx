@@ -4,6 +4,7 @@ import type { AppRoute, CartState, Category, Product, Review, UserProfile } from
 import { apiFetch, setUserToken } from './lib/api';
 import { auth } from './firebase';
 import {
+  checkIsFirebaseAdmin,
   ensureUserPrivateProfile,
   fetchFirestoreCart,
   fetchFirestoreWishlist,
@@ -116,6 +117,7 @@ export default function App() {
   const [cartOpen, setCartOpen] = useState(false);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [toast, setToast] = useState('');
 
@@ -321,8 +323,14 @@ export default function App() {
       setFirebaseUser(fbUser);
       setAuthReady(true);
       if (fbUser && fbUser.emailVerified) {
-        const profile = await ensureUserPrivateProfile(fbUser);
+        const [profile, adminStatus] = await Promise.all([
+          ensureUserPrivateProfile(fbUser),
+          checkIsFirebaseAdmin(fbUser).catch(() => false),
+        ]);
         setUser(profile);
+        setIsAdmin(adminStatus);
+      } else {
+        setIsAdmin(false);
       }
     });
     return unsub;
@@ -459,6 +467,7 @@ export default function App() {
         cartCount={cart.count}
         wishlistCount={wishlistedIds.length}
         isLoggedIn={Boolean(user || firebaseUser)}
+        isAdmin={isAdmin}
         firestoreSeeded={firestoreSeeded}
         allProducts={allProducts}
         onOpenCart={() => setCartOpen(true)}
@@ -548,6 +557,7 @@ export default function App() {
             <AccountPage
               user={user}
               firebaseUser={firebaseUser}
+              isAdmin={isAdmin}
               firestoreSeeded={firestoreSeeded}
               onUserUpdated={setUser}
               navigate={navigate}

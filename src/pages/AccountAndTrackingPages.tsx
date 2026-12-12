@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
-import { PackageCheck, LogOut } from 'lucide-react';
+import { PackageCheck, LogOut, ShieldCheck } from 'lucide-react';
 import type { AppRoute, Order, OrderItem, Product, UserProfile } from '../types';
 import { apiFetch, formatPKR, setUserToken } from '../lib/api';
 import { handleLinkClick, routeToPath } from '../lib/routing';
@@ -275,6 +275,7 @@ export function AuthPages({ mode, onAuthSuccess, navigate }: AuthPagesProps) {
 interface AccountPageProps {
   user: UserProfile | null;
   firebaseUser?: User | null;
+  isAdmin?: boolean;
   firestoreSeeded?: boolean;
   onUserUpdated: (user: UserProfile | null) => void;
   navigate: (route: AppRoute) => void;
@@ -283,6 +284,7 @@ interface AccountPageProps {
 export function AccountPage({
   user,
   firebaseUser,
+  isAdmin = false,
   firestoreSeeded,
   onUserUpdated,
   navigate,
@@ -405,17 +407,31 @@ export function AccountPage({
     <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-10">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#130D0A]/10 pb-6">
         <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-[#4A1019]">Customer Portal</p>
+          <p className="text-xs uppercase tracking-[0.2em] text-[#4A1019]">
+            {isAdmin ? 'Administrator & Patron Portal' : 'Customer Portal'}
+          </p>
           <h1 className="font-serif text-3xl font-semibold">Welcome, {displayName}</h1>
         </div>
-        <button
-          type="button"
-          onClick={logout}
-          className="px-5 py-2.5 border border-[#130D0A]/25 text-xs font-semibold uppercase tracking-wider hover:bg-white inline-flex items-center gap-2 self-start"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          <span>Sign Out</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-3 self-start">
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => navigate({ page: 'admin' })}
+              className="px-5 py-2.5 bg-[#C49A59] text-[#130D0A] text-xs font-semibold uppercase tracking-wider hover:bg-[#DFBA7C] inline-flex items-center gap-2 transition-colors"
+            >
+              <ShieldCheck className="w-4 h-4" />
+              <span>Open Admin Panel</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={logout}
+            className="px-5 py-2.5 border border-[#130D0A]/25 text-xs font-semibold uppercase tracking-wider hover:bg-white inline-flex items-center gap-2"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Sign Out</span>
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">

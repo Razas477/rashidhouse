@@ -361,7 +361,7 @@ function hydrateProducts(rows: Record<string, unknown>[]) {
     return {
       ...row,
       images,
-      primary_image: images[0]?.image_url || '/assets/aistudio/image_8f55f7f1.png',
+      primary_image: images[0]?.image_url || '/assets/perfumes/deep-ember-bottle.jpg',
     };
   });
 }
@@ -1166,7 +1166,7 @@ app.post('/api/admin/products', requireAnyAdmin, (req, res) => {
     );
 
   const productId = Number(result.lastInsertRowid);
-  const images = Array.isArray(b.images) && b.images.length > 0 ? b.images : ['/assets/aistudio/image_8f55f7f1.png'];
+  const images = Array.isArray(b.images) && b.images.length > 0 ? b.images : ['/assets/perfumes/deep-ember-bottle.jpg'];
   const insertImg = db.prepare('INSERT INTO product_images (product_id, image_url, is_primary, sort_order) VALUES (?, ?, ?, ?)');
   images.forEach((url, idx) => {
     insertImg.run(productId, String(url), idx === 0 ? 1 : 0, idx + 1);
@@ -1335,7 +1335,7 @@ function resolvePublicOrigin(req: Request): string {
 
 function toAbsoluteAsset(origin: string, urlOrPath: string): string {
   if (!urlOrPath) {
-    return `${origin}/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM__1__28e86391.jpeg`;
+    return `${origin}/assets/perfumes/sharp-horizon-set.jpg`;
   }
   if (/^https?:\/\//i.test(urlOrPath)) return urlOrPath;
   return `${origin}${urlOrPath.startsWith('/') ? '' : '/'}${urlOrPath}`;
@@ -1429,7 +1429,7 @@ function injectServerSeo(template: string, rawPath: string, origin: string): str
   const canonicalUrl = `${origin}${normalizedPath}`;
   const defaultImg = toAbsoluteAsset(
     origin,
-    '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM__1__28e86391.jpeg'
+    '/assets/perfumes/sharp-horizon-set.jpg'
   );
 
   let title = 'House of Rashid — Luxury Perfumes, Watches & Bags';

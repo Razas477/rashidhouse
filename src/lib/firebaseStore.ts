@@ -95,33 +95,44 @@ const REMOVED_SAMPLE_SLUGS = new Set([
 
 const UPDATED_PERFUME_IMAGES: Record<string, string[]> = {
   'deep-ember': [
-    '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.01_PM_543357fd.jpeg',
-    '/assets/aistudio/image_8f55f7f1.png',
+    '/assets/perfumes/deep-ember-bottle.jpg',
+    '/assets/perfumes/deep-ember-box.jpg',
+    '/assets/perfumes/deep-ember-set.jpg',
   ],
   'sharp-horizon': [
-    '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM__1__28e86391.jpeg',
-    '/assets/aistudio/image_1e31980a.png',
-    '/assets/aistudio/image_1f519055.png',
+    '/assets/perfumes/sharp-horizon-bottle.jpg',
+    '/assets/perfumes/sharp-horizon-box.jpg',
+    '/assets/perfumes/sharp-horizon-set.jpg',
   ],
   roseveil: [
-    '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.02_PM_ec6d673c.jpeg',
-    '/assets/aistudio/Modify_box_logo_and_bottle_ff9d2069_d7189d78.jpg',
+    '/assets/perfumes/roseveil-bottle.jpg',
+    '/assets/perfumes/roseveil-box.jpg',
+    '/assets/perfumes/roseveil-set.jpg',
   ],
   'prism-dew': [
-    '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.01_PM__1__9221c67c.jpeg',
-    '/assets/aistudio/image_4db1c896.png',
+    '/assets/perfumes/prism-dew-bottle.jpg',
+    '/assets/perfumes/prism-dew-box.jpg',
+    '/assets/perfumes/prism-dew-set.jpg',
   ],
   'royal-ridge': [
-    '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM_452e6cc2.jpeg',
-    '/assets/aistudio/Apply_sticker_and_change_background_14f14cd5_7a3aae47.jpg',
+    '/assets/perfumes/royal-ridge-bottle.jpg',
+    '/assets/perfumes/royal-ridge-box.jpg',
+    '/assets/perfumes/royal-ridge-set.jpg',
   ],
 };
 
 const OUTDATED_PERFUME_MARKERS = [
   'WhatsApp_Image_2026-12-07',
+  'WhatsApp_Image_2026-12-10',
   'Add_brown_logo_2a740327',
   'Applying_blue_sticker_on_bottle_c77fae1a',
   'Modify_box_logo_and_bottle_30bbc25c',
+  'image_8f55f7f1',
+  'image_1e31980a',
+  'image_1f519055',
+  'Modify_box_logo_and_bottle_ff9d2069',
+  'image_4db1c896',
+  'Apply_sticker_and_change_background_14f14cd5',
 ];
 
 const PRIOR_PRIMARY_PERFUME_IMAGES = new Set([
@@ -130,6 +141,11 @@ const PRIOR_PRIMARY_PERFUME_IMAGES = new Set([
   '/assets/aistudio/Modify_box_logo_and_bottle_ff9d2069_d7189d78.jpg',
   '/assets/aistudio/image_4db1c896.png',
   '/assets/aistudio/Apply_sticker_and_change_background_14f14cd5_7a3aae47.jpg',
+  '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.01_PM_543357fd.jpeg',
+  '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM__1__28e86391.jpeg',
+  '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.02_PM_ec6d673c.jpeg',
+  '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.01_PM__1__9221c67c.jpeg',
+  '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM_452e6cc2.jpeg',
 ]);
 
 const LEGACY_CATALOG_PRICE_UPGRADES: Record<
@@ -193,7 +209,7 @@ function mapDocToProduct(docId: string, data: Record<string, unknown>): Product 
   const rawPrimary =
     typeof data.primary_image === 'string' && data.primary_image
       ? data.primary_image
-      : rawImageUrls[0] || '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.01_PM_543357fd.jpeg';
+      : rawImageUrls[0] || '/assets/perfumes/deep-ember-bottle.jpg';
 
   const hasLegacyPerfumeUrl =
     OUTDATED_PERFUME_MARKERS.some((m) => rawPrimary.includes(m)) ||
@@ -309,13 +325,21 @@ export async function fetchStorefrontFromFirestore(): Promise<{
     categories = catSnap.docs
       .map((d) => {
         const data = d.data();
+        const catSlug = String(data.slug || d.id);
+        let bannerImg = String(data.banner_image || '');
+        if (
+          catSlug === 'perfumes' &&
+          OUTDATED_PERFUME_MARKERS.some((m) => bannerImg.includes(m))
+        ) {
+          bannerImg = '/assets/perfumes/sharp-horizon-set.jpg';
+        }
         return {
           id: Number(data.numericId) || 1,
           docId: d.id,
           name: String(data.name || ''),
-          slug: String(data.slug || d.id),
+          slug: catSlug,
           description: String(data.description || ''),
-          banner_image: String(data.banner_image || ''),
+          banner_image: bannerImg,
           display_order: Number(data.display_order) || 1,
         };
       })
@@ -1231,7 +1255,7 @@ export async function seedCatalogToFirestore(payload: {
             name: 'Perfumes',
             slug: 'perfumes',
             description: 'Extrait and Eau de Parfum creations crafted around rare oud and damask rose.',
-            banner_image: '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM__1__28e86391.jpeg',
+            banner_image: '/assets/perfumes/sharp-horizon-set.jpg',
             display_order: 1,
           },
           {
@@ -1293,6 +1317,7 @@ export async function seedCatalogToFirestore(payload: {
         Boolean(UPDATED_PERFUME_IMAGES[prodSlug]) &&
         existingPrimary !== urls[0] &&
         (OUTDATED_PERFUME_MARKERS.some((m) => existingPrimary.includes(m)) ||
+          existingUrls.some((u) => OUTDATED_PERFUME_MARKERS.some((m) => u.includes(m))) ||
           PRIOR_PRIMARY_PERFUME_IMAGES.has(existingPrimary));
       const catalogPricingUpgrade = matchesLegacyCatalogPricing(
         prodSlug,
@@ -1432,7 +1457,7 @@ export async function saveProductInFirestore(params: {
   const urls =
     params.images.length > 0
       ? params.images.map((u) => clampStr(u, 500)).filter(Boolean).slice(0, 8)
-      : ['/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.01_PM_543357fd.jpeg'];
+      : ['/assets/perfumes/deep-ember-bottle.jpg'];
   const cleanVideoUrl = clampStr(params.video_url || '', 500);
   const cleanPrice = Math.max(1, Math.min(50000000, Math.round(Number(params.price) || 1)));
   const cleanOldPrice =
@@ -1604,7 +1629,7 @@ export async function updateProductPriceInFirestore(
       const imageUrls =
         product.images && product.images.length > 0
           ? product.images.map((i) => clampStr(i.image_url, 500)).filter(Boolean).slice(0, 8)
-          : [clampStr(product.primary_image || '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.01_PM_543357fd.jpeg', 500)];
+          : [clampStr(product.primary_image || '/assets/perfumes/deep-ember-bottle.jpg', 500)];
       await setDoc(docRef, {
         numericId: Math.max(1, Number(product.id) || Date.now()),
         category_id: Number(product.category_id) || 1,
@@ -1666,7 +1691,7 @@ export async function updateProductVideoInFirestore(
       const imageUrls =
         product.images && product.images.length > 0
           ? product.images.map((i) => clampStr(i.image_url, 500)).filter(Boolean).slice(0, 8)
-          : [clampStr(product.primary_image || '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.01_PM_543357fd.jpeg', 500)];
+          : [clampStr(product.primary_image || '/assets/perfumes/deep-ember-bottle.jpg', 500)];
       await setDoc(docRef, {
         numericId: Number(product.id) || Date.now(),
         category_id: Number(product.category_id) || 1,

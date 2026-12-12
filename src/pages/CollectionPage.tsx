@@ -29,7 +29,7 @@ const CATEGORY_META: Record<
   perfumes: {
     title: 'Perfume Collection',
     subtitle: 'Find Your Signature Scent — Men’s, Women’s & Unisex Extraits',
-    banner: '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM__1__28e86391.jpeg',
+    banner: '/assets/perfumes/sharp-horizon-set.jpg',
     subCollections: ['All', 'Men', 'Women', 'Unisex', 'Best Sellers', 'New Arrivals'],
   },
   watches: {

@@ -89,7 +89,7 @@ export function CinematicCampaign({ videoUrl }: CinematicCampaignProps) {
           ref={videoRef}
           key={`${current.src}-${safeIndex}`}
           src={nearViewport ? current.src : undefined}
-          poster="/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM__1__28e86391.jpeg"
+          poster="/assets/perfumes/sharp-horizon-set.jpg"
           autoPlay={nearViewport}
           muted={muted}
           playsInline

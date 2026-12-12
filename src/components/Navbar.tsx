@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Search, User, Heart, ShoppingBag, Menu, X } from 'lucide-react';
+import { Search, User, Heart, ShoppingBag, Menu, X, ShieldCheck } from 'lucide-react';
 import type { AppRoute, Product } from '../types';
 import { apiFetch, formatPKR } from '../lib/api';
 import { handleLinkClick, routeToPath } from '../lib/routing';
@@ -13,6 +13,7 @@ interface NavbarProps {
   cartCount: number;
   wishlistCount: number;
   isLoggedIn: boolean;
+  isAdmin?: boolean;
   firestoreSeeded?: boolean;
   allProducts?: Product[];
   onOpenCart: () => void;
@@ -25,6 +26,7 @@ export function Navbar({
   cartCount,
   wishlistCount,
   isLoggedIn,
+  isAdmin = false,
   firestoreSeeded,
   allProducts,
   onOpenCart,
@@ -154,6 +156,22 @@ export function Navbar({
             <Search className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
 
+          {isAdmin && (
+            <a
+              href={routeToPath({ page: 'admin' })}
+              onClick={(e) => handleLinkClick(e, { page: 'admin' }, navigate)}
+              aria-label="Open Admin Panel"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider border transition-colors whitespace-nowrap ${
+                currentRoute.page === 'admin'
+                  ? 'bg-[#C49A59] text-[#130D0A] border-[#C49A59]'
+                  : 'border-[#C49A59]/70 text-[#C49A59] hover:bg-[#C49A59] hover:text-[#130D0A]'
+              }`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">Admin Panel</span>
+            </a>
+          )}
+
           <a
             href={routeToPath(isLoggedIn ? { page: 'account' } : { page: 'login' })}
             onClick={(e) =>
@@ -207,7 +225,7 @@ export function Navbar({
               {item.label}
             </a>
           ))}
-          <div className="pt-2 border-t border-[#C49A59]/20 flex gap-4">
+          <div className="pt-2 border-t border-[#C49A59]/20 flex flex-wrap items-center gap-4">
             <a
               href={routeToPath({ page: 'track' })}
               onClick={(e) =>
@@ -231,9 +249,12 @@ export function Navbar({
               onClick={(e) =>
                 handleLinkClick(e, { page: 'admin' }, navigate, () => setMobileOpen(false))
               }
-              className="text-xs text-[#F7F0E6]/70 py-1"
+              className={`text-xs py-1 inline-flex items-center gap-1 ${
+                isAdmin ? 'text-[#C49A59] font-semibold' : 'text-[#F7F0E6]/85'
+              }`}
             >
-              Admin Portal
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Admin Panel</span>
             </a>
           </div>
         </div>

@@ -99,7 +99,7 @@ interface AdminDashboardPageProps {
 }
 
 const DEFAULT_PERFUME_IMAGE =
-  '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.01_PM_543357fd.jpeg';
+  '/assets/perfumes/deep-ember-bottle.jpg';
 
 export function AdminDashboardPage({
   firebaseUser,
@@ -269,26 +269,57 @@ export function AdminDashboardPage({
     let ignore = false;
     async function init() {
       if (firebaseUser) {
-        const fbAdmin = await checkIsFirebaseAdmin(firebaseUser);
-        if (!ignore && fbAdmin) {
-          setIsFirebaseAdmin(true);
-          setAuthed(true);
-          setNeedsSetup(false);
-          await loadFirestoreOverview();
-          return;
+        try {
+          const fbAdmin = await checkIsFirebaseAdmin(firebaseUser);
+          if (!ignore && fbAdmin) {
+            setIsFirebaseAdmin(true);
+            setAuthed(true);
+            setNeedsSetup(false);
+            await loadFirestoreOverview().catch(() => {
+              setData({
+                seeded: false,
+                metrics: {
+                  total_orders: 0,
+                  pending_orders: 0,
+                  total_revenue: 0,
+                  total_products: fallbackProducts.length,
+                  total_customers: 0,
+                },
+                orders: [],
+                products: fallbackProducts,
+                categories: fallbackCategories,
+                customers: [],
+                reviews: fallbackReviews,
+                messages: [],
+                subscribers: [],
+                settings: fallbackSettings,
+              });
+              setSettingsDraft(fallbackSettings);
+            });
+            return;
+          }
+        } catch {
+          // Fall through to legacy server status check
         }
       }
 
       if (!ignore) setIsFirebaseAdmin(false);
-      const res = await apiFetch<{ needsSetup: boolean; authenticated: boolean }>(
-        '/api/admin/status',
-        { authKind: 'admin' }
-      );
-      if (!ignore) {
-        setNeedsSetup(res.needsSetup);
-        setAuthed(res.authenticated);
-        if (res.authenticated) {
-          await loadOverview(false);
+      try {
+        const res = await apiFetch<{ needsSetup: boolean; authenticated: boolean }>(
+          '/api/admin/status',
+          { authKind: 'admin' }
+        );
+        if (!ignore) {
+          setNeedsSetup(res.needsSetup);
+          setAuthed(res.authenticated);
+          if (res.authenticated) {
+            await loadOverview(false);
+          }
+        }
+      } catch {
+        if (!ignore) {
+          setNeedsSetup(false);
+          setAuthed(false);
         }
       }
     }

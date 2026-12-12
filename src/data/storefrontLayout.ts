@@ -71,7 +71,7 @@ export const CATEGORY_CIRCLES: CategoryCircleConfig[] = [
     slug: 'perfumes',
     label: 'Perfumes',
     subtitle: 'Signature Extraits',
-    image: '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.01_PM_543357fd.jpeg',
+    image: '/assets/perfumes/deep-ember-bottle.jpg',
     route: { page: 'perfumes' },
   },
   {

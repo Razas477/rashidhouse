@@ -175,7 +175,11 @@ export function ProductDetailPage({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
         {/* Sticky Image & Video Gallery */}
         <div className="lg:col-span-6 space-y-4">
-          <div className="aspect-[5/4] bg-[#130D0A] border border-[#130D0A]/10 overflow-hidden">
+          <div
+            className={`aspect-[5/4] border border-[#130D0A]/10 overflow-hidden ${
+              product.category_slug === 'perfumes' ? 'bg-[#F6F5F1]' : 'bg-[#130D0A]'
+            }`}
+          >
             {showVideo && parsedVideo ? (
               parsedVideo.kind === 'native' ? (
                 <video
@@ -204,7 +208,11 @@ export function ProductDetailPage({
                 width={1000}
                 height={800}
                 referrerPolicy="no-referrer"
-                className="w-full h-full object-cover bg-white"
+                className={`w-full h-full ${
+                  product.category_slug === 'perfumes'
+                    ? 'object-contain bg-[#F6F5F1] p-2 sm:p-4'
+                    : 'object-cover bg-white'
+                }`}
               />
             )}
           </div>
@@ -219,6 +227,8 @@ export function ProductDetailPage({
                     setShowVideo(false);
                   }}
                   className={`w-24 h-20 border overflow-hidden ${
+                    product.category_slug === 'perfumes' ? 'bg-[#F6F5F1]' : ''
+                  } ${
                     !showVideo && activeImage === img.image_url
                       ? 'border-[#4A1019] ring-1 ring-[#4A1019]'
                       : 'border-[#130D0A]/15'
@@ -232,7 +242,9 @@ export function ProductDetailPage({
                     width={96}
                     height={80}
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
+                    className={`w-full h-full ${
+                      product.category_slug === 'perfumes' ? 'object-contain p-1' : 'object-cover'
+                    }`}
                   />
                 </button>
               ))}
