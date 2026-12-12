@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Search, User, Heart, ShoppingBag, Menu, X } from 'lucide-react';
 import type { AppRoute, Product } from '../types';
 import { apiFetch, formatPKR } from '../lib/api';
+import { handleLinkClick, routeToPath } from '../lib/routing';
+import { PRIMARY_NAV_ITEMS } from '../data/storefrontLayout';
 import { BrandLogo } from './BrandLogo';
 
 interface NavbarProps {
@@ -47,14 +49,16 @@ export function Navbar({
 
   const isTransparent = isHome && !scrolled && !mobileOpen && !searchOpen;
 
-  const navItems: Array<{ label: string; route: AppRoute; activeKey: string }> = [
+  const navItems = PRIMARY_NAV_ITEMS;
+
+  const mobileNavItems: Array<{ label: string; route: AppRoute; activeKey: string }> = [
     { label: 'Home', route: { page: 'home' }, activeKey: 'home' },
     { label: 'Perfumes', route: { page: 'perfumes' }, activeKey: 'perfumes' },
     { label: 'Watches', route: { page: 'watches' }, activeKey: 'watches' },
     { label: 'Bags', route: { page: 'bags' }, activeKey: 'bags' },
+    { label: 'Decor', route: { page: 'decor' }, activeKey: 'decor' },
     { label: 'About Us', route: { page: 'about' }, activeKey: 'about' },
     { label: 'Contact', route: { page: 'contact' }, activeKey: 'contact' },
-    { label: 'Admin', route: { page: 'admin' }, activeKey: 'admin' },
   ];
 
   async function handleSearch(e: FormEvent) {
@@ -106,28 +110,28 @@ export function Navbar({
             type="button"
             onClick={() => setMobileOpen(!mobileOpen)}
             aria-label="Toggle navigation menu"
-            className="lg:hidden p-2 text-[#F7F0E6] hover:text-[#C49A59] transition-colors"
+            className="md:hidden p-2 text-[#F7F0E6] hover:text-[#C49A59] transition-colors"
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
 
-          <button
-            type="button"
-            onClick={() => navigate({ page: 'home' })}
+          <a
+            href={routeToPath({ page: 'home' })}
+            onClick={(e) => handleLinkClick(e, { page: 'home' }, navigate)}
             className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C49A59]"
           >
             <BrandLogo size="sm" titleClassName="font-['Plus_Jakarta_Sans',sans-serif]" />
-          </button>
+          </a>
         </div>
 
-        <nav className="hidden lg:flex items-center gap-7" aria-label="Primary navigation">
+        <nav className="hidden md:flex items-center gap-8" aria-label="Primary navigation">
           {navItems.map((item) => {
             const isActive = currentRoute.page === item.activeKey;
             return (
-              <button
+              <a
                 key={item.activeKey}
-                type="button"
-                onClick={() => navigate(item.route)}
+                href={routeToPath(item.route)}
+                onClick={(e) => handleLinkClick(e, item.route, navigate)}
                 className={`text-sm tracking-wide whitespace-nowrap shrink-0 pb-0.5 transition-colors border-b ${
                   isActive
                     ? 'text-[#C49A59] border-[#C49A59]'
@@ -135,7 +139,7 @@ export function Navbar({
                 }`}
               >
                 {item.label}
-              </button>
+              </a>
             );
           })}
         </nav>
@@ -150,18 +154,20 @@ export function Navbar({
             <Search className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
 
-          <button
-            type="button"
-            onClick={() => navigate(isLoggedIn ? { page: 'account' } : { page: 'login' })}
+          <a
+            href={routeToPath(isLoggedIn ? { page: 'account' } : { page: 'login' })}
+            onClick={(e) =>
+              handleLinkClick(e, isLoggedIn ? { page: 'account' } : { page: 'login' }, navigate)
+            }
             aria-label="Customer account"
             className="p-2 text-[#F7F0E6]/90 hover:text-[#C49A59] transition-colors"
           >
             <User className="w-4 h-4 sm:w-5 sm:h-5" />
-          </button>
+          </a>
 
-          <button
-            type="button"
-            onClick={() => navigate({ page: 'wishlist' })}
+          <a
+            href={routeToPath({ page: 'wishlist' })}
+            onClick={(e) => handleLinkClick(e, { page: 'wishlist' }, navigate)}
             aria-label="Wishlist"
             className="relative p-2 text-[#F7F0E6]/90 hover:text-[#C49A59] transition-colors"
           >
@@ -171,7 +177,7 @@ export function Navbar({
                 {wishlistCount}
               </span>
             )}
-          </button>
+          </a>
 
           <button
             type="button"
@@ -190,41 +196,45 @@ export function Navbar({
       </div>
 
       {mobileOpen && (
-        <div className="lg:hidden bg-[#130D0A] border-t border-[#C49A59]/20 px-4 py-4 space-y-2">
-          {navItems.map((item) => (
-            <button
+        <div className="md:hidden bg-[#130D0A] border-t border-[#C49A59]/20 px-4 py-4 space-y-1.5">
+          {mobileNavItems.map((item) => (
+            <a
               key={item.activeKey}
-              type="button"
-              onClick={() => {
-                navigate(item.route);
-                setMobileOpen(false);
-              }}
+              href={routeToPath(item.route)}
+              onClick={(e) => handleLinkClick(e, item.route, navigate, () => setMobileOpen(false))}
               className="block w-full text-left py-2 px-2 text-sm text-[#F7F0E6] hover:text-[#C49A59]"
             >
               {item.label}
-            </button>
+            </a>
           ))}
           <div className="pt-2 border-t border-[#C49A59]/20 flex gap-4">
-            <button
-              type="button"
-              onClick={() => {
-                navigate({ page: 'track' });
-                setMobileOpen(false);
-              }}
+            <a
+              href={routeToPath({ page: 'track' })}
+              onClick={(e) =>
+                handleLinkClick(e, { page: 'track' }, navigate, () => setMobileOpen(false))
+              }
               className="text-xs text-[#C49A59] py-1"
             >
               Track Order
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                navigate({ page: 'admin' });
-                setMobileOpen(false);
-              }}
+            </a>
+            <a
+              href={routeToPath({ page: 'sitemap' })}
+              onClick={(e) =>
+                handleLinkClick(e, { page: 'sitemap' }, navigate, () => setMobileOpen(false))
+              }
+              className="text-xs text-[#F7F0E6]/75 py-1"
+            >
+              Sitemap
+            </a>
+            <a
+              href={routeToPath({ page: 'admin' })}
+              onClick={(e) =>
+                handleLinkClick(e, { page: 'admin' }, navigate, () => setMobileOpen(false))
+              }
               className="text-xs text-[#F7F0E6]/70 py-1"
             >
               Admin Portal
-            </button>
+            </a>
           </div>
         </div>
       )}
@@ -260,18 +270,23 @@ export function Navbar({
             {results.length > 0 && (
               <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-72 overflow-y-auto">
                 {results.map((p) => (
-                  <button
+                  <a
                     key={p.id}
-                    type="button"
-                    onClick={() => {
-                      navigate({ page: 'product', slug: p.slug });
-                      setSearchOpen(false);
-                    }}
+                    href={routeToPath({ page: 'product', slug: p.slug })}
+                    onClick={(e) =>
+                      handleLinkClick(e, { page: 'product', slug: p.slug }, navigate, () =>
+                        setSearchOpen(false)
+                      )
+                    }
                     className="flex items-center gap-3 p-2.5 bg-white border border-[#130D0A]/10 hover:border-[#C49A59] text-left transition-colors"
                   >
                     <img
                       src={p.primary_image}
                       alt={p.name}
+                      loading="lazy"
+                      decoding="async"
+                      width={56}
+                      height={48}
                       className="w-14 h-12 object-cover bg-[#F7F0E6]"
                       referrerPolicy="no-referrer"
                     />
@@ -279,7 +294,7 @@ export function Navbar({
                       <div className="text-sm font-medium text-[#130D0A] truncate">{p.name}</div>
                       <div className="text-xs text-[#4A1019] tabular-nums">{formatPKR(p.price)}</div>
                     </div>
-                  </button>
+                  </a>
                 ))}
               </div>
             )}

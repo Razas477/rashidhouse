@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { Film, Heart, ShoppingBag, Star } from 'lucide-react';
 import type { AppRoute, Product } from '../types';
 import { formatPKR } from '../lib/api';
+import { handleLinkClick, routeToPath } from '../lib/routing';
 import { parseProductVideo } from '../lib/media';
 
 interface ProductCardProps {
@@ -20,45 +22,61 @@ export function ProductCard({
   navigate,
   animateIndex,
 }: ProductCardProps) {
+  const [imgFailed, setImgFailed] = useState(false);
+
   const animStyle =
     animateIndex !== undefined
-      ? { animationDelay: `${Math.min(animateIndex, 8) * 75}ms` }
+      ? { animationDelay: `${Math.min(animateIndex, 8) * 65}ms` }
       : undefined;
   const hasVideo = Boolean(parseProductVideo(product.video_url));
+  const productRoute: AppRoute = { page: 'product', slug: product.slug };
+  const productHref = routeToPath(productRoute);
+  const displayName = product.name.replace(' (Sample)', '');
 
   return (
     <article
       style={animStyle}
-      className={`group bg-white border border-[#130D0A]/10 flex flex-col transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-14px_rgba(19,13,10,0.22)] ${
+      className={`group bg-white border border-[#130D0A]/10 flex flex-col transition-all duration-200 hover:-translate-y-0.5 hover:border-[#C49A59]/50 hover:shadow-[0_12px_26px_-14px_rgba(19,13,10,0.22)] ${
         animateIndex !== undefined ? 'product-enter-ltr' : ''
       }`}
     >
-      <div className="relative aspect-[4/3] bg-[#130D0A] overflow-hidden">
-        <button
-          type="button"
-          onClick={() => navigate({ page: 'product', slug: product.slug })}
+      <div className="relative aspect-square sm:aspect-[4/3] bg-[#F4ECE0] overflow-hidden">
+        <a
+          href={productHref}
+          onClick={(e) => handleLinkClick(e, productRoute, navigate)}
           className="w-full h-full block text-left"
-          aria-label={`View ${product.name}`}
+          aria-label={`View ${displayName}`}
         >
-          <img
-            src={product.primary_image}
-            alt={product.name}
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
-          />
-        </button>
+          {!imgFailed && product.primary_image ? (
+            <img
+              src={product.primary_image}
+              alt={displayName}
+              width={800}
+              height={600}
+              loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onError={() => setImgFailed(true)}
+              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+            />
+          ) : (
+            <div className="w-full h-full flex flex-col items-center justify-center bg-[#1E1410] text-[#DFBA7C] p-3 text-center">
+              <span className="font-serif text-sm font-semibold">{product.category_name}</span>
+              <span className="text-[11px] text-[#F7F0E6]/70 mt-1 line-clamp-2">{displayName}</span>
+            </div>
+          )}
+        </a>
 
-        <div className="absolute top-3 left-3 flex flex-col items-start gap-1.5 pointer-events-none">
+        <div className="absolute top-2 left-2 sm:top-3 sm:left-3 flex flex-col items-start gap-1 pointer-events-none">
           {product.discount_percent > 0 && (
-            <span className="bg-[#4A1019] text-[#F7F0E6] text-[11px] font-medium px-2 py-0.5 tracking-wide tabular-nums">
+            <span className="bg-[#4A1019] text-[#F7F0E6] text-[10px] sm:text-[11px] font-medium px-1.5 sm:px-2 py-0.5 tracking-wide tabular-nums">
               -{product.discount_percent}%
             </span>
           )}
           {hasVideo && (
-            <span className="bg-[#130D0A]/85 border border-[#C49A59]/40 text-[#F7F0E6] text-[10px] font-medium px-2 py-0.5 tracking-wider uppercase inline-flex items-center gap-1">
+            <span className="bg-[#130D0A]/85 border border-[#C49A59]/40 text-[#F7F0E6] text-[10px] font-medium px-1.5 sm:px-2 py-0.5 tracking-wider uppercase inline-flex items-center gap-1">
               <Film className="w-3 h-3 text-[#C49A59]" />
-              <span>Video</span>
+              <span className="hidden sm:inline">Video</span>
             </span>
           )}
         </div>
@@ -67,42 +85,42 @@ export function ProductCard({
           type="button"
           onClick={() => onToggleWishlist(product.id)}
           aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
-          className="absolute top-3 right-3 w-8 h-8 bg-white/95 border border-[#130D0A]/15 flex items-center justify-center text-[#130D0A] hover:text-[#4A1019] transition-colors"
+          className="absolute top-2 right-2 sm:top-3 sm:right-3 w-7 h-7 sm:w-8 sm:h-8 bg-white/95 border border-[#130D0A]/15 flex items-center justify-center text-[#130D0A] hover:text-[#4A1019] transition-colors"
         >
-          <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-[#4A1019] text-[#4A1019]' : ''}`} />
+          <Heart className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${isWishlisted ? 'fill-[#4A1019] text-[#4A1019]' : ''}`} />
         </button>
       </div>
 
-      <div className="p-4 flex-1 flex flex-col justify-between gap-3 text-center">
+      <div className="p-2.5 sm:p-4 flex-1 flex flex-col justify-between gap-2 sm:gap-3 text-center">
         <div>
-          <div className="text-[11px] text-[#130D0A]/55 tracking-wide mb-1">
-            {product.category_name} · {product.gender}
+          <div className="text-[10px] sm:text-[11px] text-[#130D0A]/55 tracking-wide mb-0.5 sm:mb-1 truncate">
+            {product.brand || product.category_name} · {product.gender}
           </div>
-          <button
-            type="button"
-            onClick={() => navigate({ page: 'product', slug: product.slug })}
+          <a
+            href={productHref}
+            onClick={(e) => handleLinkClick(e, productRoute, navigate)}
             className="block w-full"
           >
-            <h3 className="font-serif text-base font-semibold text-[#130D0A] group-hover:text-[#4A1019] transition-colors leading-snug">
-              {product.name.replace(' (Sample)', '')}
+            <h3 className="font-serif text-[13px] sm:text-base font-semibold text-[#130D0A] group-hover:text-[#4A1019] transition-colors leading-snug line-clamp-2 min-h-[2.45em]">
+              {displayName}
             </h3>
-          </button>
+          </a>
 
-          <div className="mt-1.5 flex items-center justify-center gap-1.5 text-xs text-[#130D0A]/70">
-            <Star className="w-3.5 h-3.5 fill-[#C49A59] text-[#C49A59]" />
+          <div className="mt-1 sm:mt-1.5 flex items-center justify-center gap-1 text-[11px] sm:text-xs text-[#130D0A]/70">
+            <Star className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-[#C49A59] text-[#C49A59]" />
             <span className="tabular-nums font-medium">{Number(product.rating_avg).toFixed(1)}</span>
             <span aria-hidden="true">·</span>
             <span className="tabular-nums">({product.review_count})</span>
           </div>
         </div>
 
-        <div className="space-y-3 pt-1">
-          <div className="flex items-baseline justify-center gap-2">
-            <span className="text-sm font-bold text-[#130D0A] tabular-nums">
+        <div className="space-y-2 sm:space-y-3 pt-0.5 sm:pt-1">
+          <div className="flex flex-wrap items-baseline justify-center gap-1.5 sm:gap-2">
+            <span className="text-xs sm:text-sm font-bold text-[#130D0A] tabular-nums">
               {formatPKR(product.price)}
             </span>
             {product.old_price && product.old_price > product.price && (
-              <span className="text-xs text-[#130D0A]/45 line-through tabular-nums">
+              <span className="text-[11px] sm:text-xs text-[#130D0A]/45 line-through tabular-nums">
                 {formatPKR(product.old_price)}
               </span>
             )}
@@ -112,9 +130,9 @@ export function ProductCard({
             type="button"
             disabled={product.stock <= 0}
             onClick={() => onAddToCart(product.id)}
-            className="w-full py-2.5 px-4 bg-[#130D0A] text-[#F7F0E6] text-xs font-medium tracking-wider uppercase flex items-center justify-center gap-2 hover:bg-[#4A1019] disabled:opacity-45 transition-colors whitespace-nowrap"
+            className="w-full min-h-[38px] sm:min-h-[42px] px-2 sm:px-4 bg-[#130D0A] text-[#F7F0E6] text-[11px] sm:text-xs font-medium tracking-wider uppercase flex items-center justify-center gap-1.5 sm:gap-2 hover:bg-[#4A1019] disabled:opacity-45 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <ShoppingBag className="w-3.5 h-3.5" />
+            <ShoppingBag className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
             <span>{product.stock > 0 ? 'Add to Cart' : 'Out of Stock'}</span>
           </button>
         </div>

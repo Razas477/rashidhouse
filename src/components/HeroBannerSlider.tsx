@@ -1,6 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
-import type { AppRoute } from '../types';
+import type { AppRoute, Product } from '../types';
+import { formatPKR } from '../lib/api';
+import { handleLinkClick, routeToPath } from '../lib/routing';
+import {
+  DECOR_BOARD_SLIDE,
+  SLIDER_CATEGORY_LABELS,
+  SLIDER_CATEGORY_ORDER,
+  type SliderCategorySlug,
+} from '../data/storefrontLayout';
 import royalRidgeBanner from '../assets/images/hero_banner_royal_ridge_1796905537916.jpg';
 import roseveilBanner from '../assets/images/hero_banner_roseveil_1796905538784.jpg';
 import deepEmberBanner from '../assets/images/hero_banner_deep_ember_1796905537890.jpg';
@@ -9,73 +17,146 @@ import prismDewBanner from '../assets/images/hero_banner_prism_dew_1796905538569
 
 export interface HeroSlide {
   id: string;
+  categorySlug: SliderCategorySlug;
   title: string;
   categoryLabel: string;
   tagline: string;
-  slug: string;
+  priceLabel?: string;
+  route: AppRoute;
+  ctaLabel: string;
   image: string;
   alt: string;
 }
 
-const HERO_SLIDES: HeroSlide[] = [
+const FLAGSHIP_PERFUME_SLIDES: HeroSlide[] = [
   {
-    id: 'royal-ridge',
+    id: 'perfume-hero-royal-ridge',
+    categorySlug: 'perfumes',
     title: 'Royal Ridge',
-    categoryLabel: 'Men · Eau de Parfum',
+    categoryLabel: 'Perfumes · Men · Eau de Parfum',
     tagline: 'The Essence of Royalty',
-    slug: 'royal-ridge',
+    priceLabel: 'Rs. 5,199',
+    route: { page: 'product', slug: 'royal-ridge' },
+    ctaLabel: 'Shop Now',
     image: royalRidgeBanner,
     alt: 'House of Rashid Royal Ridge Men Eau de Parfum bottle on black marble',
   },
   {
-    id: 'roseveil',
+    id: 'perfume-hero-roseveil',
+    categorySlug: 'perfumes',
     title: 'Roseveil',
-    categoryLabel: 'Women · Eau de Parfum',
+    categoryLabel: 'Perfumes · Women · Eau de Parfum',
     tagline: 'An Expression of Elegance',
-    slug: 'roseveil',
+    priceLabel: 'Rs. 4,999',
+    route: { page: 'product', slug: 'roseveil' },
+    ctaLabel: 'Shop Now',
     image: roseveilBanner,
     alt: 'House of Rashid Roseveil frosted crimson perfume bottle with rose petals',
   },
   {
-    id: 'deep-ember',
+    id: 'perfume-hero-deep-ember',
+    categorySlug: 'perfumes',
     title: 'Deep Ember',
-    categoryLabel: 'Unisex · Extrait de Parfum',
+    categoryLabel: 'Perfumes · Men · Extrait de Parfum',
     tagline: 'Elegance That Leaves a Lasting Impression',
-    slug: 'deep-ember',
+    priceLabel: 'Rs. 5,499',
+    route: { page: 'product', slug: 'deep-ember' },
+    ctaLabel: 'Shop Now',
     image: deepEmberBanner,
     alt: 'House of Rashid Deep Ember rose glass perfume bottle and gift cylinder',
   },
   {
-    id: 'sharp-horizon',
+    id: 'perfume-hero-sharp-horizon',
+    categorySlug: 'perfumes',
     title: 'Sharp Horizon',
-    categoryLabel: 'Unisex · Eau de Parfum',
+    categoryLabel: 'Perfumes · Men · Eau de Parfum',
     tagline: 'Define Your Signature',
-    slug: 'sharp-horizon',
+    priceLabel: 'Rs. 5,999',
+    route: { page: 'product', slug: 'sharp-horizon' },
+    ctaLabel: 'Shop Now',
     image: sharpHorizonBanner,
     alt: 'House of Rashid Sharp Horizon midnight cobalt perfume bottle',
   },
   {
-    id: 'prism-dew',
+    id: 'perfume-hero-prism-dew',
+    categorySlug: 'perfumes',
     title: 'Prism Dew',
-    categoryLabel: 'Unisex · Eau de Parfum',
+    categoryLabel: 'Perfumes · Women · Eau de Parfum',
     tagline: 'Discover Your Natural Elegance',
-    slug: 'prism-dew',
+    priceLabel: 'Rs. 4,499',
+    route: { page: 'product', slug: 'prism-dew' },
+    ctaLabel: 'Shop Now',
     image: prismDewBanner,
     alt: 'House of Rashid Prism Dew emerald frosted perfume bottle with botanical leaves',
   },
 ];
 
 interface HeroBannerSliderProps {
+  products: Product[];
   navigate: (route: AppRoute) => void;
 }
 
-export function HeroBannerSlider({ navigate }: HeroBannerSliderProps) {
+export function HeroBannerSlider({ products, navigate }: HeroBannerSliderProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
-  const touchStartX = useRef<number | null>(null);
+  const [dragOffset, setDragOffset] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const pointerStartX = useRef<number | null>(null);
+  const pointerStartY = useRef<number | null>(null);
+  const pointerIdRef = useRef<number | null>(null);
+  const swipeMovedRef = useRef(false);
+
+  const slides = useMemo<HeroSlide[]>(() => {
+    const byCategory: Record<SliderCategorySlug, HeroSlide[]> = {
+      perfumes: [...FLAGSHIP_PERFUME_SLIDES],
+      watches: [],
+      bags: [],
+      decor: [DECOR_BOARD_SLIDE],
+    };
+
+    const seenUrlsByCat: Record<SliderCategorySlug, Set<string>> = {
+      perfumes: new Set(FLAGSHIP_PERFUME_SLIDES.map((s) => s.image)),
+      watches: new Set(),
+      bags: new Set(),
+      decor: new Set([DECOR_BOARD_SLIDE.image]),
+    };
+
+    for (const product of products) {
+      const cat = product.category_slug as SliderCategorySlug;
+      if (!SLIDER_CATEGORY_ORDER.includes(cat)) continue;
+
+      const urls =
+        product.images && product.images.length > 0
+          ? product.images.map((img) => img.image_url).filter(Boolean)
+          : [product.primary_image].filter(Boolean);
+
+      urls.forEach((imgUrl, imgIdx) => {
+        if (seenUrlsByCat[cat].has(imgUrl)) return;
+        seenUrlsByCat[cat].add(imgUrl);
+
+        byCategory[cat].push({
+          id: `${cat}-${product.id}-${imgIdx}`,
+          categorySlug: cat,
+          title: product.name,
+          categoryLabel: `${SLIDER_CATEGORY_LABELS[cat]} · ${product.brand || 'House of Rashid'}`,
+          tagline: product.short_description,
+          priceLabel: formatPKR(product.price),
+          route: { page: 'product', slug: product.slug },
+          ctaLabel: 'View Piece',
+          image: imgUrl,
+          alt: `${product.name} — ${SLIDER_CATEGORY_LABELS[cat]} photo ${imgIdx + 1}`,
+        });
+      });
+    }
+
+    return SLIDER_CATEGORY_ORDER.flatMap((slug) => byCategory[slug]);
+  }, [products]);
+
+  const safeIndex = slides.length > 0 ? activeIndex % slides.length : 0;
 
   useEffect(() => {
-    if (paused) return;
+    if (paused || isDragging || slides.length <= 1) return;
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia &&
@@ -83,27 +164,88 @@ export function HeroBannerSlider({ navigate }: HeroBannerSliderProps) {
     if (prefersReduced) return;
 
     const timer = window.setInterval(() => {
-      setActiveIndex((prev) => (prev + 1) % HERO_SLIDES.length);
-    }, 5000);
+      setActiveIndex((prev) => (prev + 1) % slides.length);
+    }, 4500);
     return () => window.clearInterval(timer);
-  }, [paused]);
+  }, [paused, isDragging, slides.length]);
 
   function handlePrev() {
-    setActiveIndex((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length);
+    if (slides.length === 0) return;
+    setActiveIndex((prev) => (prev - 1 + slides.length) % slides.length);
   }
 
   function handleNext() {
-    setActiveIndex((prev) => (prev + 1) % HERO_SLIDES.length);
+    if (slides.length === 0) return;
+    setActiveIndex((prev) => (prev + 1) % slides.length);
   }
 
-  const activeSlide = HERO_SLIDES[activeIndex] || HERO_SLIDES[0];
+  function jumpToCategory(slug: SliderCategorySlug) {
+    const idx = slides.findIndex((s) => s.categorySlug === slug);
+    if (idx >= 0) setActiveIndex(idx);
+  }
+
+  const categoryStartIndices = useMemo(() => {
+    const map: Partial<Record<SliderCategorySlug, number>> = {};
+    SLIDER_CATEGORY_ORDER.forEach((slug) => {
+      const idx = slides.findIndex((s) => s.categorySlug === slug);
+      if (idx >= 0) map[slug] = idx;
+    });
+    return map;
+  }, [slides]);
+
+  const activeSlide = slides[safeIndex] || FLAGSHIP_PERFUME_SLIDES[0];
+
+  function beginDrag(clientX: number, clientY: number, pointerId?: number) {
+    pointerStartX.current = clientX;
+    pointerStartY.current = clientY;
+    pointerIdRef.current = pointerId ?? null;
+    swipeMovedRef.current = false;
+    setIsDragging(true);
+    setDragOffset(0);
+  }
+
+  function moveDrag(clientX: number, clientY: number) {
+    if (pointerStartX.current === null || pointerStartY.current === null) return;
+    const dx = clientX - pointerStartX.current;
+    const dy = clientY - pointerStartY.current;
+    if (Math.abs(dx) > 10 && Math.abs(dx) >= Math.abs(dy)) {
+      swipeMovedRef.current = true;
+      setDragOffset(Math.max(-180, Math.min(180, dx)));
+    }
+  }
+
+  function endDrag(clientX?: number) {
+    if (pointerStartX.current === null) {
+      setIsDragging(false);
+      setDragOffset(0);
+      return;
+    }
+    const finalDelta =
+      typeof clientX === 'number' ? clientX - pointerStartX.current : dragOffset;
+    pointerStartX.current = null;
+    pointerStartY.current = null;
+    pointerIdRef.current = null;
+    setIsDragging(false);
+    setDragOffset(0);
+
+    if (Math.abs(finalDelta) >= 40) {
+      if (finalDelta > 0) handlePrev();
+      else handleNext();
+    }
+    window.setTimeout(() => {
+      swipeMovedRef.current = false;
+    }, 60);
+  }
 
   return (
     <section
-      aria-label="Signature fragrance slider"
+      aria-label="Product showcase slider across Perfumes, Watches, Bags, and Decor"
       aria-roledescription="carousel"
       onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
+      onMouseLeave={() => {
+        setPaused(false);
+        if (isDragging) endDrag();
+      }}
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={() => setPaused(false)}
       onKeyDown={(e) => {
@@ -115,83 +257,100 @@ export function HeroBannerSlider({ navigate }: HeroBannerSliderProps) {
           handleNext();
         }
       }}
-      onTouchStart={(e) => {
-        touchStartX.current = e.touches[0]?.clientX ?? null;
+      onPointerDown={(e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        const target = e.target as HTMLElement | null;
+        if (target?.closest('a, button')) return;
+        beginDrag(e.clientX, e.clientY, e.pointerId);
       }}
-      onTouchEnd={(e) => {
-        if (touchStartX.current === null) return;
-        const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
-        const delta = endX - touchStartX.current;
-        touchStartX.current = null;
-        if (Math.abs(delta) < 40) return;
-        if (delta > 0) handlePrev();
-        else handleNext();
+      onPointerMove={(e) => {
+        if (!isDragging || (pointerIdRef.current !== null && e.pointerId !== pointerIdRef.current)) return;
+        moveDrag(e.clientX, e.clientY);
       }}
-      className="relative w-full h-[470px] sm:h-[540px] md:h-[600px] lg:h-[680px] xl:h-[740px] bg-[#090605] border-b border-[#C49A59]/30 overflow-hidden group select-none"
+      onPointerUp={(e) => {
+        if (!isDragging) return;
+        endDrag(e.clientX);
+      }}
+      onPointerCancel={() => {
+        if (isDragging) endDrag();
+      }}
+      className="relative w-full h-[460px] sm:h-[540px] md:h-[600px] lg:h-[660px] bg-[#090605] border-b border-[#C49A59]/30 overflow-hidden group select-none touch-pan-y cursor-grab active:cursor-grabbing"
     >
-      {/* Clean Background Images Track (No Baked-In Left Text) */}
+      {/* Background Photo Track (All Product Photos Ordered: Perfumes -> Watches -> Bags -> Decor) */}
       <div
-        className="flex h-full transition-transform duration-700 ease-out"
-        style={{ transform: `translateX(-${activeIndex * 100}%)` }}
+        className={`flex h-full ${isDragging ? '' : 'transition-transform duration-500 ease-out'}`}
+        style={{
+          transform: `translate3d(calc(-${safeIndex * 100}% + ${dragOffset}px), 0, 0)`,
+        }}
       >
-        {HERO_SLIDES.map((slide, idx) => (
-          <div
-            key={slide.id}
-            className="w-full h-full shrink-0 relative bg-[#090605]"
-          >
-            <img
-              src={slide.image}
-              alt={slide.alt}
-              loading={idx === 0 ? 'eager' : 'lazy'}
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover object-[74%_center] sm:object-center"
-            />
-          </div>
-        ))}
+        {slides.map((slide, idx) => {
+          const nearActive =
+            Math.abs(idx - safeIndex) <= 2 ||
+            (safeIndex === 0 && idx === slides.length - 1) ||
+            (safeIndex === slides.length - 1 && idx === 0);
+          return (
+            <div
+              key={slide.id}
+              className="w-full h-full shrink-0 relative bg-[#090605]"
+            >
+              <img
+                src={slide.image}
+                alt={slide.alt}
+                width={1600}
+                height={900}
+                draggable={false}
+                loading={idx === 0 || nearActive ? 'eager' : 'lazy'}
+                decoding={idx === 0 ? 'sync' : 'async'}
+                fetchPriority={idx === 0 ? 'high' : 'low'}
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover object-center sm:object-[68%_center]"
+              />
+            </div>
+          );
+        })}
       </div>
 
-      {/* Measured Gradient Scrim for Left Typography + Transparent Top Navbar Readability */}
+      {/* Subtle Gradient Scrims for Legibility Without Dimming Photography */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 pointer-events-none bg-gradient-to-r from-[#090605]/80 via-[#090605]/35 to-transparent"
+        className="absolute inset-0 pointer-events-none bg-gradient-to-r from-[#090605]/75 via-[#090605]/25 to-transparent"
       />
       <div
         aria-hidden="true"
-        className="absolute inset-0 pointer-events-none bg-gradient-to-b from-[#090605]/45 via-transparent to-[#090605]/55"
+        className="absolute inset-0 pointer-events-none bg-gradient-to-b from-[#090605]/45 via-transparent to-[#090605]/75"
       />
 
-      {/* Consistent Uniform Front-Layer Typography & Interactive Shop Now Button */}
-      <div className="absolute inset-0 z-10 flex items-center pointer-events-none">
-        <div className="w-full max-w-[1360px] mx-auto px-6 sm:px-10 lg:px-14 pt-20 sm:pt-24 pb-16 sm:pb-20">
-          <div className="max-w-md sm:max-w-lg space-y-2.5 sm:space-y-4 pointer-events-auto">
-            <p className="font-sans text-[11px] sm:text-xs font-medium tracking-[0.28em] uppercase text-[#C49A59]">
-              House of Rashid
+      {/* Minimal Luxury Front-Layer Lockup */}
+      <div className="absolute inset-0 z-10 flex items-end pointer-events-none">
+        <div className="w-full max-w-[1360px] mx-auto px-12 sm:px-16 lg:px-20 pb-16 sm:pb-20 pt-24">
+          <div className="max-w-md space-y-2 sm:space-y-3 pointer-events-auto">
+            <p className="font-sans text-[10px] sm:text-[11px] font-medium tracking-[0.26em] uppercase text-[#C49A59]">
+              {SLIDER_CATEGORY_LABELS[activeSlide.categorySlug]}
+              {activeSlide.priceLabel ? ` · ${activeSlide.priceLabel}` : ''}
             </p>
 
             <h1
               style={{ textWrap: 'balance' }}
-              className="font-serif text-4xl sm:text-5xl lg:text-6xl font-semibold tracking-tight text-[#F7F0E6] leading-[1.06]"
+              className="font-serif text-2xl sm:text-4xl lg:text-[44px] font-medium tracking-tight text-[#F7F0E6] leading-[1.12] line-clamp-2"
             >
               {activeSlide.title}
             </h1>
 
-            <p className="font-sans text-xs sm:text-sm font-medium tracking-[0.22em] uppercase text-[#F7F0E6]/85">
-              {activeSlide.categoryLabel}
-            </p>
-
-            <p className="font-serif italic text-base sm:text-xl text-[#DFBA7C] leading-snug max-w-md pt-0.5">
-              {activeSlide.tagline}
-            </p>
-
-            <div className="pt-2 sm:pt-3">
-              <button
-                type="button"
-                onClick={() => navigate({ page: 'product', slug: activeSlide.slug })}
-                className="px-6 sm:px-8 py-3 bg-[#C49A59] hover:bg-[#DFBA7C] text-[#130D0A] text-xs font-semibold uppercase tracking-[0.2em] transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7F0E6]"
+            <div className="pt-1.5 sm:pt-2">
+              <a
+                href={routeToPath(activeSlide.route)}
+                onClick={(e) => {
+                  if (swipeMovedRef.current) {
+                    e.preventDefault();
+                    return;
+                  }
+                  handleLinkClick(e, activeSlide.route, navigate);
+                }}
+                className="px-5 sm:px-6 py-2.5 bg-[#C49A59] hover:bg-[#DFBA7C] text-[#130D0A] text-[11px] font-semibold uppercase tracking-[0.2em] transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7F0E6]"
               >
                 <span>Shop Now</span>
                 <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+              </a>
             </div>
           </div>
         </div>
@@ -201,59 +360,56 @@ export function HeroBannerSlider({ navigate }: HeroBannerSliderProps) {
       <button
         type="button"
         onClick={handlePrev}
-        aria-label="Previous fragrance banner"
-        className="absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 z-20 w-10 h-10 sm:w-11 sm:h-11 bg-[#130D0A]/65 hover:bg-[#4A1019] border border-[#C49A59]/45 text-[#F7F0E6] flex items-center justify-center transition-all opacity-80 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C49A59]"
+        aria-label="Previous slide"
+        className="absolute left-2.5 sm:left-5 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-10 sm:h-10 bg-[#130D0A]/55 hover:bg-[#4A1019] border border-[#C49A59]/40 text-[#F7F0E6] flex items-center justify-center transition-all opacity-80 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C49A59]"
       >
-        <ChevronLeft className="w-5 h-5" />
+        <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
       </button>
 
       <button
         type="button"
         onClick={handleNext}
-        aria-label="Next fragrance banner"
-        className="absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 z-20 w-10 h-10 sm:w-11 sm:h-11 bg-[#130D0A]/65 hover:bg-[#4A1019] border border-[#C49A59]/45 text-[#F7F0E6] flex items-center justify-center transition-all opacity-80 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C49A59]"
+        aria-label="Next slide"
+        className="absolute right-2.5 sm:right-5 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-10 sm:h-10 bg-[#130D0A]/55 hover:bg-[#4A1019] border border-[#C49A59]/40 text-[#F7F0E6] flex items-center justify-center transition-all opacity-80 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C49A59]"
       >
-        <ChevronRight className="w-5 h-5" />
+        <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
       </button>
 
-      {/* Bottom Slide Switcher */}
-      <div className="absolute inset-x-0 bottom-3 sm:bottom-5 z-20 flex items-center justify-center px-4 pointer-events-none">
+      {/* Minimal Bottom Ordered Category Switcher: Perfumes · Watches · Bags · Decor */}
+      <div className="absolute inset-x-0 bottom-3 sm:bottom-5 z-20 flex items-center justify-center px-3 pointer-events-none">
         <div
           role="tablist"
-          aria-label="Choose fragrance slide"
-          className="pointer-events-auto flex items-center gap-2 sm:gap-3 bg-[#090605]/70 backdrop-blur-sm border border-[#C49A59]/30 px-3 py-2"
+          aria-label="Slider categories"
+          className="pointer-events-auto flex items-center gap-1 sm:gap-2 bg-[#090605]/70 backdrop-blur-sm border border-[#C49A59]/30 px-2.5 sm:px-3.5 py-1.5 overflow-x-auto max-w-full"
         >
-          {HERO_SLIDES.map((slide, idx) => {
-            const isActive = idx === activeIndex;
+          {SLIDER_CATEGORY_ORDER.map((slug) => {
+            const isCatActive = activeSlide.categorySlug === slug;
+            const hasSlides = categoryStartIndices[slug] !== undefined;
+            if (!hasSlides) return null;
             return (
               <button
-                key={slide.id}
+                key={slug}
                 type="button"
                 role="tab"
-                aria-selected={isActive}
-                aria-label={`View ${slide.title}`}
-                onClick={() => setActiveIndex(idx)}
-                className="group/dot flex items-center gap-2 py-1 px-1 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#C49A59]"
+                aria-selected={isCatActive}
+                onClick={() => jumpToCategory(slug)}
+                className={`px-2.5 sm:px-3 py-1 text-[10px] sm:text-[11px] font-medium tracking-[0.16em] uppercase whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  isCatActive
+                    ? 'bg-[#C49A59] text-[#130D0A] font-semibold'
+                    : 'text-[#F7F0E6]/75 hover:text-[#DFBA7C]'
+                }`}
               >
-                <span
-                  className={`block h-1 transition-all duration-300 ${
-                    isActive
-                      ? 'w-7 sm:w-8 bg-[#C49A59]'
-                      : 'w-3 sm:w-4 bg-[#F7F0E6]/40 group-hover/dot:bg-[#F7F0E6]/75'
-                  }`}
-                />
-                <span
-                  className={`hidden md:inline text-[11px] font-medium tracking-[0.14em] uppercase transition-colors ${
-                    isActive
-                      ? 'text-[#C49A59]'
-                      : 'text-[#F7F0E6]/70 group-hover/dot:text-[#F7F0E6]'
-                  }`}
-                >
-                  {slide.title}
-                </span>
+                {SLIDER_CATEGORY_LABELS[slug]}
               </button>
             );
           })}
+
+          <span
+            aria-live="polite"
+            className="hidden sm:inline-block pl-2 ml-1 border-l border-[#C49A59]/30 text-[10px] text-[#DFBA7C] tabular-nums whitespace-nowrap shrink-0"
+          >
+            {safeIndex + 1} / {slides.length}
+          </span>
         </div>
       </div>
     </section>

@@ -3,6 +3,7 @@ import type { User } from 'firebase/auth';
 import { Minus, Plus, Trash2, CheckCircle2, ArrowLeft } from 'lucide-react';
 import type { AppRoute, CartState, Order, OrderItem, UserProfile } from '../types';
 import { apiFetch, formatPKR } from '../lib/api';
+import { handleLinkClick, routeToPath } from '../lib/routing';
 import { placeFirestoreOrder } from '../lib/firebaseStore';
 
 interface CartPageProps {
@@ -23,13 +24,13 @@ export function CartPage({ cart, onUpdateQty, onRemove, navigate }: CartPageProp
           <p className="text-sm text-[#130D0A]/65">
             Discover our signature perfumes, Swiss-inspired watches, and calfskin bags.
           </p>
-          <button
-            type="button"
-            onClick={() => navigate({ page: 'perfumes' })}
-            className="px-7 py-3 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11]"
+          <a
+            href={routeToPath({ page: 'perfumes' })}
+            onClick={(e) => handleLinkClick(e, { page: 'perfumes' }, navigate)}
+            className="inline-block px-7 py-3 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11]"
           >
             Continue Shopping
-          </button>
+          </a>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -44,13 +45,15 @@ export function CartPage({ cart, onUpdateQty, onRemove, navigate }: CartPageProp
                 />
                 <div className="flex-1 min-w-0">
                   <p className="text-xs text-[#130D0A]/55">{item.category_name}</p>
-                  <button
-                    type="button"
-                    onClick={() => navigate({ page: 'product', slug: item.slug })}
-                    className="font-serif text-lg font-semibold text-[#130D0A] hover:text-[#4A1019] text-left"
+                  <a
+                    href={routeToPath({ page: 'product', slug: item.slug })}
+                    onClick={(e) =>
+                      handleLinkClick(e, { page: 'product', slug: item.slug }, navigate)
+                    }
+                    className="font-serif text-lg font-semibold text-[#130D0A] hover:text-[#4A1019] text-left inline-block"
                   >
                     {item.name}
-                  </button>
+                  </a>
                   <p className="text-sm font-medium text-[#130D0A]/80 tabular-nums mt-1">
                     {formatPKR(item.price)}
                   </p>
@@ -112,21 +115,21 @@ export function CartPage({ cart, onUpdateQty, onRemove, navigate }: CartPageProp
                 <span className="tabular-nums">{formatPKR(cart.total)}</span>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => navigate({ page: 'checkout' })}
-              className="w-full py-3.5 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] transition-colors"
+            <a
+              href={routeToPath({ page: 'checkout' })}
+              onClick={(e) => handleLinkClick(e, { page: 'checkout' }, navigate)}
+              className="block text-center w-full py-3.5 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] transition-colors"
             >
               Proceed to Checkout
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate({ page: 'perfumes' })}
+            </a>
+            <a
+              href={routeToPath({ page: 'perfumes' })}
+              onClick={(e) => handleLinkClick(e, { page: 'perfumes' }, navigate)}
               className="w-full py-3 border border-[#130D0A]/25 text-xs font-semibold uppercase tracking-wider hover:bg-[#F7F0E6] inline-flex items-center justify-center gap-2"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Continue Shopping</span>
-            </button>
+            </a>
           </div>
         </div>
       )}
@@ -283,20 +286,20 @@ export function CheckoutPage({
           </div>
 
           <div className="flex flex-wrap gap-3 pt-2">
-            <button
-              type="button"
-              onClick={() => navigate({ page: 'track' })}
+            <a
+              href={routeToPath({ page: 'track' })}
+              onClick={(e) => handleLinkClick(e, { page: 'track' }, navigate)}
               className="px-6 py-3 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider"
             >
               Track Order Status
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate({ page: 'home' })}
+            </a>
+            <a
+              href={routeToPath({ page: 'home' })}
+              onClick={(e) => handleLinkClick(e, { page: 'home' }, navigate)}
               className="px-6 py-3 border border-[#130D0A]/25 text-xs font-semibold uppercase tracking-wider"
             >
               Return Home
-            </button>
+            </a>
           </div>
         </div>
       </div>
@@ -310,13 +313,13 @@ export function CheckoutPage({
       {cart.items.length === 0 ? (
         <div className="bg-white border border-[#130D0A]/10 p-10 text-center space-y-4">
           <p className="font-serif text-xl">Your shopping bag is empty</p>
-          <button
-            type="button"
-            onClick={() => navigate({ page: 'perfumes' })}
-            className="px-6 py-3 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider"
+          <a
+            href={routeToPath({ page: 'perfumes' })}
+            onClick={(e) => handleLinkClick(e, { page: 'perfumes' }, navigate)}
+            className="inline-block px-6 py-3 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider"
           >
             Browse Perfumes
-          </button>
+          </a>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">

@@ -3,6 +3,7 @@ import type { User } from 'firebase/auth';
 import { Phone, Mail, MapPin, MessageCircle } from 'lucide-react';
 import type { AppRoute } from '../types';
 import { apiFetch } from '../lib/api';
+import { handleLinkClick, routeToPath } from '../lib/routing';
 import { submitContactToFirestore } from '../lib/firebaseStore';
 
 export function AboutPage({ navigate }: { navigate: (route: AppRoute) => void }) {
@@ -12,6 +13,8 @@ export function AboutPage({ navigate }: { navigate: (route: AppRoute) => void })
         <img
           src="/assets/images/showcase-about.jpg"
           alt="House of Rashid Boutique"
+          fetchPriority="high"
+          decoding="async"
           referrerPolicy="no-referrer"
           className="absolute inset-0 w-full h-full object-cover opacity-35"
         />
@@ -72,13 +75,13 @@ export function AboutPage({ navigate }: { navigate: (route: AppRoute) => void })
           </div>
         </div>
         <div className="mt-10 text-center">
-          <button
-            type="button"
-            onClick={() => navigate({ page: 'perfumes' })}
-            className="px-7 py-3 bg-[#C49A59] text-[#130D0A] text-xs font-semibold uppercase tracking-wider hover:bg-[#DFBA7C]"
+          <a
+            href={routeToPath({ page: 'perfumes' })}
+            onClick={(e) => handleLinkClick(e, { page: 'perfumes' }, navigate)}
+            className="inline-block px-7 py-3 bg-[#C49A59] text-[#130D0A] text-xs font-semibold uppercase tracking-wider hover:bg-[#DFBA7C]"
           >
             Explore the Collection
-          </button>
+          </a>
         </div>
       </section>
     </div>
@@ -165,7 +168,11 @@ export function ContactPage({
               <Mail className="w-4 h-4 text-[#4A1019] mt-0.5 shrink-0" />
               <div>
                 <p className="text-xs uppercase tracking-wider text-[#130D0A]/55">Email</p>
-                <p className="font-medium">{settings.contact_email}</p>
+                <p className="font-medium">
+                  {settings.contact_email && !settings.contact_email.includes('.example')
+                    ? settings.contact_email
+                    : 'concierge@houseofrashid.shop'}
+                </p>
               </div>
             </div>
             <div className="flex items-start gap-3">

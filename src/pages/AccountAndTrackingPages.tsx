@@ -3,6 +3,7 @@ import type { User } from 'firebase/auth';
 import { PackageCheck, LogOut } from 'lucide-react';
 import type { AppRoute, Order, OrderItem, Product, UserProfile } from '../types';
 import { apiFetch, formatPKR, setUserToken } from '../lib/api';
+import { handleLinkClick, routeToPath } from '../lib/routing';
 import { signInWithGoogle, signOutFirebase } from '../firebase';
 import {
   ensureUserPrivateProfile,
@@ -246,22 +247,22 @@ export function AuthPages({ mode, onAuthSuccess, navigate }: AuthPagesProps) {
                   >
                     Forgot Password?
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate({ page: 'register' })}
+                  <a
+                    href={routeToPath({ page: 'register' })}
+                    onClick={(e) => handleLinkClick(e, { page: 'register' }, navigate)}
                     className="text-[#130D0A] font-semibold hover:underline"
                   >
                     Create Account
-                  </button>
+                  </a>
                 </>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => navigate({ page: 'login' })}
+                <a
+                  href={routeToPath({ page: 'login' })}
+                  onClick={(e) => handleLinkClick(e, { page: 'login' }, navigate)}
                   className="text-[#4A1019] font-semibold hover:underline"
                 >
                   Already have an account? Sign In
-                </button>
+                </a>
               )}
             </div>
           </form>
@@ -520,7 +521,9 @@ export function WishlistPage({
       setItems(allProducts.filter((p) => wishlistedIds.includes(p.id)));
       return;
     }
-    apiFetch<{ items: Product[] }>('/api/wishlist').then((res) => setItems(res.items));
+    apiFetch<{ items: Product[] }>('/api/wishlist')
+      .then((res) => setItems(res.items))
+      .catch(() => setItems((allProducts || []).filter((p) => wishlistedIds.includes(p.id))));
   }, [wishlistedIds, allProducts, firestoreSeeded]);
 
   return (
@@ -529,13 +532,13 @@ export function WishlistPage({
       {items.length === 0 ? (
         <div className="bg-white border border-[#130D0A]/10 p-10 text-center space-y-4">
           <p className="font-serif text-xl">Your wishlist is empty</p>
-          <button
-            type="button"
-            onClick={() => navigate({ page: 'perfumes' })}
-            className="px-6 py-3 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider"
+          <a
+            href={routeToPath({ page: 'perfumes' })}
+            onClick={(e) => handleLinkClick(e, { page: 'perfumes' }, navigate)}
+            className="inline-block px-6 py-3 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider"
           >
             Explore Perfumes
-          </button>
+          </a>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">

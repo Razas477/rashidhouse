@@ -19,18 +19,39 @@ export function CinematicCampaign({ videoUrl }: CinematicCampaignProps) {
     configured.length > 0 ? configured : parseCampaignVideos(DEFAULT_CAMPAIGN_VIDEO_URL);
   const [activeIndex, setActiveIndex] = useState(0);
   const [muted, setMuted] = useState(true);
+  const [nearViewport, setNearViewport] = useState(false);
+  const sectionRef = useRef<HTMLElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
     setActiveIndex(0);
   }, [videoUrl]);
 
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setNearViewport(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setNearViewport(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '250px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   const safeIndex = videos.length > 0 ? activeIndex % videos.length : 0;
   const current = videos[safeIndex] || null;
 
   useEffect(() => {
     const el = videoRef.current;
-    if (!el || current?.kind !== 'native') return;
+    if (!el || !nearViewport || current?.kind !== 'native') return;
     el.muted = muted;
     const playPromise = el.play();
     if (playPromise && typeof playPromise.catch === 'function') {
@@ -41,7 +62,7 @@ export function CinematicCampaign({ videoUrl }: CinematicCampaignProps) {
         el.play().catch(() => {});
       });
     }
-  }, [safeIndex, current?.src, current?.kind, muted]);
+  }, [nearViewport, safeIndex, current?.src, current?.kind, muted]);
 
   function handleNext() {
     if (videos.length <= 1) return;
@@ -59,6 +80,7 @@ export function CinematicCampaign({ videoUrl }: CinematicCampaignProps) {
 
   return (
     <section
+      ref={sectionRef}
       className="relative w-full aspect-video bg-black overflow-hidden group"
       aria-label="Campaign video showcase"
     >
@@ -66,13 +88,14 @@ export function CinematicCampaign({ videoUrl }: CinematicCampaignProps) {
         <video
           ref={videoRef}
           key={`${current.src}-${safeIndex}`}
-          src={current.src}
-          autoPlay
+          src={nearViewport ? current.src : undefined}
+          poster="/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM__1__28e86391.jpeg"
+          autoPlay={nearViewport}
           muted={muted}
           playsInline
           loop={videos.length === 1}
           onEnded={handleNext}
-          preload="auto"
+          preload={nearViewport ? 'metadata' : 'none'}
           className="w-full h-full object-cover bg-black"
         />
       )}

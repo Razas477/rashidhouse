@@ -1,6 +1,7 @@
 import { X, Plus, Minus, Trash2, ShoppingBag } from 'lucide-react';
 import type { AppRoute, CartState } from '../types';
 import { formatPKR } from '../lib/api';
+import { handleLinkClick, routeToPath } from '../lib/routing';
 
 interface CartDrawerProps {
   open: boolean;
@@ -48,16 +49,13 @@ export function CartDrawer({
               <p className="text-sm text-[#130D0A]/65">
                 Explore our signature fragrances, timepieces, and leather goods.
               </p>
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  navigate({ page: 'perfumes' });
-                }}
-                className="px-6 py-2.5 bg-[#4A1019] text-[#F7F0E6] text-xs uppercase tracking-widest hover:bg-[#350A11] transition-colors"
+              <a
+                href={routeToPath({ page: 'perfumes' })}
+                onClick={(e) => handleLinkClick(e, { page: 'perfumes' }, navigate, onClose)}
+                className="inline-block px-6 py-2.5 bg-[#4A1019] text-[#F7F0E6] text-xs uppercase tracking-widest hover:bg-[#350A11] transition-colors"
               >
                 Explore Perfumes
-              </button>
+              </a>
             </div>
           ) : (
             cart.items.map((item) => (
@@ -73,16 +71,15 @@ export function CartDrawer({
                 />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-start justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        navigate({ page: 'product', slug: item.slug });
-                      }}
+                    <a
+                      href={routeToPath({ page: 'product', slug: item.slug })}
+                      onClick={(e) =>
+                        handleLinkClick(e, { page: 'product', slug: item.slug }, navigate, onClose)
+                      }
                       className="font-serif text-sm font-semibold text-[#130D0A] hover:text-[#4A1019] text-left truncate"
                     >
                       {item.name}
-                    </button>
+                    </a>
                     <button
                       type="button"
                       onClick={() => onRemove(item.id)}
@@ -149,27 +146,21 @@ export function CartDrawer({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  navigate({ page: 'cart' });
-                }}
+            <div className="grid grid-cols-2 gap-3 text-center">
+              <a
+                href={routeToPath({ page: 'cart' })}
+                onClick={(e) => handleLinkClick(e, { page: 'cart' }, navigate, onClose)}
                 className="py-3 px-4 border border-[#130D0A] text-xs font-semibold uppercase tracking-wider hover:bg-[#F7F0E6] transition-colors"
               >
                 View Cart
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  navigate({ page: 'checkout' });
-                }}
+              </a>
+              <a
+                href={routeToPath({ page: 'checkout' })}
+                onClick={(e) => handleLinkClick(e, { page: 'checkout' }, navigate, onClose)}
                 className="py-3 px-4 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] transition-colors"
               >
                 Checkout
-              </button>
+              </a>
             </div>
           </div>
         )}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import type { AppRoute, CartState, Category, Product, Review, UserProfile } from './types';
 import { apiFetch, setUserToken } from './lib/api';
@@ -18,25 +18,91 @@ import {
   DEFAULT_REVIEWS,
   DEFAULT_SETTINGS,
 } from './data/catalog';
+import { pathToRoute, routeToPath } from './lib/routing';
+import { applyClientSeo } from './lib/seo';
 import { Navbar } from './components/Navbar';
 import { CartDrawer } from './components/CartDrawer';
 import { Footer } from './components/Footer';
 import { HomePage } from './pages/HomePage';
-import { CollectionPage } from './pages/CollectionPage';
-import { ProductDetailPage } from './pages/ProductDetailPage';
-import { CartPage, CheckoutPage } from './pages/CartAndCheckoutPages';
-import { AuthPages, AccountPage, WishlistPage, TrackOrderPage } from './pages/AccountAndTrackingPages';
-import { AboutPage, ContactPage } from './pages/AboutAndContactPages';
-import { AdminDashboardPage } from './pages/AdminDashboardPage';
+
+const CollectionPage = lazy(() =>
+  import('./pages/CollectionPage').then((m) => ({ default: m.CollectionPage }))
+);
+const ProductDetailPage = lazy(() =>
+  import('./pages/ProductDetailPage').then((m) => ({ default: m.ProductDetailPage }))
+);
+const CartPage = lazy(() =>
+  import('./pages/CartAndCheckoutPages').then((m) => ({ default: m.CartPage }))
+);
+const CheckoutPage = lazy(() =>
+  import('./pages/CartAndCheckoutPages').then((m) => ({ default: m.CheckoutPage }))
+);
+const AuthPages = lazy(() =>
+  import('./pages/AccountAndTrackingPages').then((m) => ({ default: m.AuthPages }))
+);
+const AccountPage = lazy(() =>
+  import('./pages/AccountAndTrackingPages').then((m) => ({ default: m.AccountPage }))
+);
+const WishlistPage = lazy(() =>
+  import('./pages/AccountAndTrackingPages').then((m) => ({ default: m.WishlistPage }))
+);
+const TrackOrderPage = lazy(() =>
+  import('./pages/AccountAndTrackingPages').then((m) => ({ default: m.TrackOrderPage }))
+);
+const AboutPage = lazy(() =>
+  import('./pages/AboutAndContactPages').then((m) => ({ default: m.AboutPage }))
+);
+const ContactPage = lazy(() =>
+  import('./pages/AboutAndContactPages').then((m) => ({ default: m.ContactPage }))
+);
+const AdminDashboardPage = lazy(() =>
+  import('./pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage }))
+);
+const SitemapPage = lazy(() =>
+  import('./pages/SitemapPage').then((m) => ({ default: m.SitemapPage }))
+);
+
+function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = window.setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve(fallback);
+      }
+    }, ms);
+    promise
+      .then((val) => {
+        if (!settled) {
+          settled = true;
+          window.clearTimeout(timer);
+          resolve(val);
+        }
+      })
+      .catch(() => {
+        if (!settled) {
+          settled = true;
+          window.clearTimeout(timer);
+          resolve(fallback);
+        }
+      });
+  });
+}
 
 export default function App() {
-  const [route, setRoute] = useState<AppRoute>({ page: 'home' });
-  const [settings, setSettings] = useState<Record<string, string>>({});
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [allProducts, setAllProducts] = useState<Product[]>([]);
-  const [bestSellers, setBestSellers] = useState<Product[]>([]);
-  const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
-  const [reviews, setReviews] = useState<Review[]>([]);
+  const [route, setRoute] = useState<AppRoute>(() =>
+    typeof window !== 'undefined' ? pathToRoute(window.location.pathname) : { page: 'home' }
+  );
+  const [settings, setSettings] = useState<Record<string, string>>(DEFAULT_SETTINGS);
+  const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
+  const [allProducts, setAllProducts] = useState<Product[]>(DEFAULT_PRODUCTS);
+  const [bestSellers, setBestSellers] = useState<Product[]>(() =>
+    DEFAULT_PRODUCTS.filter((p) => p.is_best_seller === 1).slice(0, 6)
+  );
+  const [featuredProducts, setFeaturedProducts] = useState<Product[]>(() =>
+    DEFAULT_PRODUCTS.filter((p) => p.featured === 1)
+  );
+  const [reviews, setReviews] = useState<Review[]>(DEFAULT_REVIEWS);
   const [firestoreSeeded, setFirestoreSeeded] = useState(false);
 
   const [cart, setCart] = useState<CartState>({
@@ -60,9 +126,27 @@ export default function App() {
 
   function navigate(next: AppRoute) {
     setRoute(next);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (typeof window !== 'undefined') {
+      const nextPath = routeToPath(next);
+      if (window.location.pathname !== nextPath) {
+        window.history.pushState(next, '', nextPath);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   }
 
+  useEffect(() => {
+    function onPopState() {
+      setRoute(pathToRoute(window.location.pathname));
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  useEffect(() => {
+    applyClientSeo(route, allProducts);
+  }, [route, allProducts]);
 
   function readLocalCart(fee = Number(settings.shipping_fee_pkr || 0)): CartState {
     try {
@@ -116,28 +200,35 @@ export default function App() {
   }
 
   async function refreshBootstrap() {
-    let fsData: Awaited<ReturnType<typeof fetchStorefrontFromFirestore>> = {
+    const emptyFs: Awaited<ReturnType<typeof fetchStorefrontFromFirestore>> = {
       seeded: false,
       settings: {},
       categories: [],
       products: [],
       reviews: [],
     };
-    try {
-      fsData = await fetchStorefrontFromFirestore();
-    } catch {
-      // Fall back cleanly to static/Express catalog if Firestore is unreachable
-    }
 
-    let apiProducts: Product[] = [];
-    try {
-      const apiProdRes = await apiFetch<{ products: Product[] }>('/api/products');
-      if (Array.isArray(apiProdRes.products) && apiProdRes.products.length > 0) {
-        apiProducts = apiProdRes.products;
-      }
-    } catch {
-      // No Express server on static Vercel builds — fall back to DEFAULT_PRODUCTS
-    }
+    const [fsData, apiProdRes, bootstrapRes] = await Promise.all([
+      withTimeout(fetchStorefrontFromFirestore(), 2500, emptyFs),
+      withTimeout(
+        apiFetch<{ products: Product[] }>('/api/products').catch(() => ({ products: [] })),
+        2000,
+        { products: [] }
+      ),
+      withTimeout(
+        apiFetch<{
+          settings: Record<string, string>;
+          categories?: Category[];
+          bestSellers: Product[];
+          featuredProducts: Product[];
+          reviews: Review[];
+        } | null>('/api/storefront/bootstrap').catch(() => null),
+        2000,
+        null
+      ),
+    ]);
+
+    const apiProducts = Array.isArray(apiProdRes.products) ? apiProdRes.products : [];
     const authoritativeProducts = apiProducts.length > 0 ? apiProducts : DEFAULT_PRODUCTS;
 
     if (fsData.seeded && fsData.products.length > 0) {
@@ -164,29 +255,26 @@ export default function App() {
     const extraFsProducts = fsData.products.filter((p) => !authSlugSet.has(p.slug));
     const mergedFallbackProducts = [...overlaidAuth, ...extraFsProducts];
 
-    try {
-      const data = await apiFetch<{
-        settings: Record<string, string>;
-        categories?: Category[];
-        bestSellers: Product[];
-        featuredProducts: Product[];
-        reviews: Review[];
-      }>('/api/storefront/bootstrap');
-      setSettings({ ...DEFAULT_SETTINGS, ...data.settings, ...fsData.settings });
-      setCategories(data.categories && data.categories.length > 0 ? data.categories : DEFAULT_CATEGORIES);
+    if (bootstrapRes) {
+      setSettings({ ...DEFAULT_SETTINGS, ...bootstrapRes.settings, ...fsData.settings });
+      setCategories(
+        bootstrapRes.categories && bootstrapRes.categories.length > 0
+          ? bootstrapRes.categories
+          : DEFAULT_CATEGORIES
+      );
       setAllProducts(mergedFallbackProducts);
       setBestSellers(
         mergedFallbackProducts.filter((p) => p.is_best_seller === 1).length > 0
           ? mergedFallbackProducts.filter((p) => p.is_best_seller === 1).slice(0, 6)
-          : data.bestSellers
+          : bootstrapRes.bestSellers
       );
       setFeaturedProducts(
         mergedFallbackProducts.filter((p) => p.featured === 1).length > 0
           ? mergedFallbackProducts.filter((p) => p.featured === 1)
-          : data.featuredProducts
+          : bootstrapRes.featuredProducts
       );
-      setReviews(data.reviews);
-    } catch {
+      setReviews(bootstrapRes.reviews.length > 0 ? bootstrapRes.reviews : DEFAULT_REVIEWS);
+    } else {
       setSettings({ ...DEFAULT_SETTINGS, ...fsData.settings });
       setCategories(DEFAULT_CATEGORIES);
       setAllProducts(mergedFallbackProducts);
@@ -383,102 +471,117 @@ export default function App() {
       )}
 
       <main className="flex-1">
-        {route.page === 'home' && (
-          <HomePage
-            settings={settings}
-            bestSellers={bestSellers}
-            featuredProducts={featuredProducts}
-            reviews={reviews}
-            wishlistedIds={wishlistedIds}
-            onToggleWishlist={handleToggleWishlist}
-            onAddToCart={(id) => handleAddToCart(id, 1)}
-            navigate={navigate}
-          />
-        )}
-        {(route.page === 'perfumes' || route.page === 'watches' || route.page === 'bags') && (
-          <CollectionPage
-            categorySlug={route.page}
-            firestoreSeeded={firestoreSeeded}
-            wishlistedIds={wishlistedIds}
-            onToggleWishlist={handleToggleWishlist}
-            onAddToCart={(id) => handleAddToCart(id, 1)}
-            navigate={navigate}
-          />
-        )}
-        {route.page === 'product' && (
-          <ProductDetailPage
-            slug={route.slug}
-            firestoreSeeded={firestoreSeeded}
-            firebaseUser={firebaseUser}
-            wishlistedIds={wishlistedIds}
-            onToggleWishlist={handleToggleWishlist}
-            onAddToCart={handleAddToCart}
-            navigate={navigate}
-          />
-        )}
-        {route.page === 'cart' && (
-          <CartPage
-            cart={cart}
-            onUpdateQty={handleUpdateCartQty}
-            onRemove={handleRemoveCart}
-            navigate={navigate}
-          />
-        )}
-        {route.page === 'checkout' && (
-          <CheckoutPage
-            cart={cart}
-            user={user}
-            firebaseUser={firebaseUser}
-            firestoreSeeded={firestoreSeeded}
-            settings={settings}
-            onOrderComplete={() => refreshCart(firebaseUser, firestoreSeeded, Number(settings.shipping_fee_pkr || 0))}
-            navigate={navigate}
-          />
-        )}
-        {(route.page === 'login' || route.page === 'register') && (
-          <AuthPages
-            mode={route.page}
-            onAuthSuccess={(u, token) => {
-              if (token) setUserToken(token);
-              setUser(u);
-            }}
-            navigate={navigate}
-          />
-        )}
-        {route.page === 'account' && (
-          <AccountPage
-            user={user}
-            firebaseUser={firebaseUser}
-            firestoreSeeded={firestoreSeeded}
-            onUserUpdated={setUser}
-            navigate={navigate}
-          />
-        )}
-        {route.page === 'wishlist' && (
-          <WishlistPage
-            wishlistedIds={wishlistedIds}
-            allProducts={allProducts}
-            firestoreSeeded={firestoreSeeded}
-            onToggleWishlist={handleToggleWishlist}
-            onAddToCart={(id) => handleAddToCart(id, 1)}
-            navigate={navigate}
-          />
-        )}
-        {route.page === 'track' && <TrackOrderPage firestoreSeeded={firestoreSeeded} />}
-        {route.page === 'about' && <AboutPage navigate={navigate} />}
-        {route.page === 'contact' && (
-          <ContactPage settings={settings} firebaseUser={firebaseUser} />
-        )}
-        {route.page === 'admin' && (
-          <AdminDashboardPage
-            firebaseUser={firebaseUser}
-            fallbackSettings={settings}
-            fallbackCategories={categories}
-            fallbackProducts={allProducts}
-            fallbackReviews={reviews}
-            onSettingsChanged={refreshBootstrap}
-          />
-        )}
+        <Suspense
+          fallback={
+            <div className="max-w-[1360px] mx-auto px-4 py-16 text-center text-sm text-[#130D0A]/65">
+              Loading collection...
+            </div>
+          }
+        >
+          {route.page === 'home' && (
+            <HomePage
+              settings={settings}
+              allProducts={allProducts}
+              bestSellers={bestSellers}
+              featuredProducts={featuredProducts}
+              reviews={reviews}
+              wishlistedIds={wishlistedIds}
+              onToggleWishlist={handleToggleWishlist}
+              onAddToCart={(id) => handleAddToCart(id, 1)}
+              navigate={navigate}
+            />
+          )}
+          {(route.page === 'perfumes' ||
+            route.page === 'watches' ||
+            route.page === 'bags' ||
+            route.page === 'decor') && (
+            <CollectionPage
+              categorySlug={route.page}
+              firestoreSeeded={firestoreSeeded}
+              wishlistedIds={wishlistedIds}
+              onToggleWishlist={handleToggleWishlist}
+              onAddToCart={(id) => handleAddToCart(id, 1)}
+              navigate={navigate}
+            />
+          )}
+          {route.page === 'product' && (
+            <ProductDetailPage
+              slug={route.slug}
+              firestoreSeeded={firestoreSeeded}
+              firebaseUser={firebaseUser}
+              wishlistedIds={wishlistedIds}
+              onToggleWishlist={handleToggleWishlist}
+              onAddToCart={handleAddToCart}
+              navigate={navigate}
+            />
+          )}
+          {route.page === 'cart' && (
+            <CartPage
+              cart={cart}
+              onUpdateQty={handleUpdateCartQty}
+              onRemove={handleRemoveCart}
+              navigate={navigate}
+            />
+          )}
+          {route.page === 'checkout' && (
+            <CheckoutPage
+              cart={cart}
+              user={user}
+              firebaseUser={firebaseUser}
+              firestoreSeeded={firestoreSeeded}
+              settings={settings}
+              onOrderComplete={() => refreshCart(firebaseUser, firestoreSeeded, Number(settings.shipping_fee_pkr || 0))}
+              navigate={navigate}
+            />
+          )}
+          {(route.page === 'login' || route.page === 'register') && (
+            <AuthPages
+              mode={route.page}
+              onAuthSuccess={(u, token) => {
+                if (token) setUserToken(token);
+                setUser(u);
+              }}
+              navigate={navigate}
+            />
+          )}
+          {route.page === 'account' && (
+            <AccountPage
+              user={user}
+              firebaseUser={firebaseUser}
+              firestoreSeeded={firestoreSeeded}
+              onUserUpdated={setUser}
+              navigate={navigate}
+            />
+          )}
+          {route.page === 'wishlist' && (
+            <WishlistPage
+              wishlistedIds={wishlistedIds}
+              allProducts={allProducts}
+              firestoreSeeded={firestoreSeeded}
+              onToggleWishlist={handleToggleWishlist}
+              onAddToCart={(id) => handleAddToCart(id, 1)}
+              navigate={navigate}
+            />
+          )}
+          {route.page === 'track' && <TrackOrderPage firestoreSeeded={firestoreSeeded} />}
+          {route.page === 'about' && <AboutPage navigate={navigate} />}
+          {route.page === 'contact' && (
+            <ContactPage settings={settings} firebaseUser={firebaseUser} />
+          )}
+          {route.page === 'sitemap' && (
+            <SitemapPage products={allProducts} navigate={navigate} />
+          )}
+          {route.page === 'admin' && (
+            <AdminDashboardPage
+              firebaseUser={firebaseUser}
+              fallbackSettings={settings}
+              fallbackCategories={categories}
+              fallbackProducts={allProducts}
+              fallbackReviews={reviews}
+              onSettingsChanged={refreshBootstrap}
+            />
+          )}
+        </Suspense>
       </main>
 
       <Footer navigate={navigate} settings={settings} firebaseUser={firebaseUser} />

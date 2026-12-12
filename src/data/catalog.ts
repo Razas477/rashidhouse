@@ -47,6 +47,15 @@ export const DEFAULT_CATEGORIES: Category[] = [
     banner_image: '/assets/images/showcase-bag-banner.jpg',
     display_order: 3,
   },
+  {
+    id: 4,
+    name: 'Decor',
+    slug: 'decor',
+    description:
+      'Bespoke architectural signage, House of Rashid brass & walnut wall boards, marble bakhoor burners, and handcrafted interior accents.',
+    banner_image: '/assets/decor/rashid-board.jpg',
+    display_order: 4,
+  },
 ];
 
 type SeedTuple = [
@@ -108,12 +117,17 @@ const RAW_PRODUCTS: SeedTuple[] = [
   [41, 2, 'Rado Quartz Full Pave Ruby-Marker Two-Tone', 'rado-quartz-full-pave-ruby-two-tone', 'Rado', 'HR-WTC-026', 6500, 7470, 13, 16, 'Men', 'Premium Watches', '', 'Dress', '', 'Gold Crystal', 'Full Pave Crystal Dial · Ruby-Toned Markers · Pave Link Bracelet', 'Ceremonial Rado Quartz edition covered in micro-cut crystals with crimson ruby hour markers.', 'Designed for weddings and formal occasions with an all-over pave crystal dial, contrasting ruby-red indices, cyclops date, and crystal-inlaid two-tone links.', 0, 0, 1, 4.95, 35, 0, ['/assets/aistudio/Change_watch_remove_hand_cadbd593_89f1e51b.jpg', '/assets/aistudio/Create_different_product_showcas__70d86eb1_52a1e726.jpg', '/assets/aistudio/Create_different_product_showcas__715eb1b4_6d6d7b7c.jpg']],
   [42, 2, 'Rolex Datejust Emerald Green Diamond Two-Tone', 'rolex-datejust-emerald-green-two-tone', 'Rolex', 'HR-WTC-027', 5500, 6250, 12, 17, 'Men', 'Premium Watches', '', 'Automatic', '', 'Emerald Gold', 'Emerald Green Sunburst Dial · Fluted Gold Bezel · Diamond Dots', 'Signature Rolex Datejust featuring a vivid emerald-green sunburst dial and fluted gold bezel.', 'Radiant emerald face set with diamond-cut hour markers, magnified date aperture at 3 o’clock, sculpted fluted gold bezel, and two-tone bracelet.', 1, 1, 1, 4.98, 56, 0, ['/assets/aistudio/Create_different_product_showcas__86048fd1_3a21dcc0.jpg', '/assets/aistudio/Create_product_showcase_images_17ba1744_814e41b5.jpg', '/assets/aistudio/only_change_watch_e73c3723_d2a9b326.jpg']],
   [43, 2, 'Rolex Day-Date Gold Honeycomb Baguette-Bezel', 'rolex-day-date-gold-honeycomb-baguette', 'Rolex', 'HR-WTC-028', 11000, 13750, 20, 14, 'Men', 'Premium Watches', '', 'Automatic', '', 'Gold', 'Honeycomb Texture Dial (6 & 9) · Baguette Crystal Bezel · Gold Jubilee', 'All-gold Rolex Day-Date crafted with a geometric honeycomb dial and baguette-cut bezel.', 'Bold signature release pairing an engraved golden honeycomb dial with open 6 and 9 numerals, baguette-crystal bezel, full weekday window, and Jubilee bracelet.', 1, 1, 1, 4.99, 45, 0, ['/assets/aistudio/Create_different_product_showcas__cf4616c3_3e6abf9f.jpg', '/assets/aistudio/Modify_watch_remove_hand_971cbe1b_c1b5741a.jpg']],
+  [44, 4, 'House of Rashid Signature Brass Board', 'house-of-rashid-signature-brass-board', 'House of Rashid Decor', 'HR-DEC-001', 24999, 29999, 17, 10, 'Unisex', 'Wall Boards & Plaques', '', '', '', 'Walnut Brass', 'Brushed Brass Letters · Walnut Slat Backing · Warm Backlight', 'Custom architectural House of Rashid signature wall board on fluted walnut paneling (placeholder).', 'Showcase centerpiece inspired by our flagship boutique board—crafted with laser-cut brushed brass lettering, warm architectural halo lighting, and solid walnut backing. Placeholder specs ready for your final measurements.', 1, 1, 1, 4.98, 28, 0, ['/assets/decor/rashid-board.jpg', '/assets/decor/wall-plaque.jpg']],
+  [45, 4, 'Hammered Brass & Travertine Vanity Tray', 'hammered-brass-travertine-vanity-tray', 'House of Rashid Decor', 'HR-DEC-002', 7999, 9499, 16, 18, 'Unisex', 'Tabletop & Trays', '', '', '', 'Antique Brass', 'Hand-Hammered Brass · Velvet Base · Vanity Display', 'Sculpted brushed-brass tray styled for perfume flacons, watches, and console tables (placeholder).', 'Hand-finished brass serving and vanity tray sized to organize signature fragrances, timepieces, and keys on marble consoles or dressers.', 1, 0, 1, 4.94, 19, 0, ['/assets/decor/brass-tray.jpg']],
+  [46, 4, 'Emerald Marble & Gold Bakhoor Burner', 'emerald-marble-gold-bakhoor-burner', 'House of Rashid Decor', 'HR-DEC-003', 9499, 11200, 15, 16, 'Unisex', 'Bakhoor & Marble', '', '', '', 'Emerald Gold', 'Polished Green Marble · Brass Lid · Charcoal Dish', 'Faceted emerald-green marble incense and oud burner with brushed brass lattice cover (placeholder).', 'Turned emerald marble vessel topped with a perforated brushed-gold lid engineered for traditional oud chips and bakhoor rituals.', 1, 0, 1, 4.96, 24, 0, ['/assets/decor/marble-burner.jpg']],
+  [47, 4, 'Walnut & Brushed Brass Architectural Plaque', 'walnut-brushed-brass-architectural-plaque', 'House of Rashid Decor', 'HR-DEC-004', 16499, 19999, 18, 12, 'Unisex', 'Wall Boards & Plaques', '', '', '', 'Walnut Gold', 'Geometric Brass Relief · Solid Walnut Frame · Ready to Mount', 'Framed walnut and gold architectural geometric relief plaque for living rooms and entryways (placeholder).', 'Layered walnut timber panel inlaid with brushed brass geometric borders for boutique lounges, reception walls, and modern interiors.', 1, 0, 1, 4.95, 17, 0, ['/assets/decor/wall-plaque.jpg']],
 ];
 
 const CAT_BY_ID: Record<number, { name: string; slug: string }> = {
   1: { name: 'Perfumes', slug: 'perfumes' },
   2: { name: 'Watches', slug: 'watches' },
   3: { name: 'Bags', slug: 'bags' },
+  4: { name: 'Decor', slug: 'decor' },
 };
 
 export const DEFAULT_PRODUCTS: Product[] = RAW_PRODUCTS.map((p) => {

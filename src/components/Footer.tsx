@@ -3,6 +3,7 @@ import type { User } from 'firebase/auth';
 import { ArrowRight } from 'lucide-react';
 import type { AppRoute } from '../types';
 import { apiFetch } from '../lib/api';
+import { handleLinkClick, routeToPath } from '../lib/routing';
 import { subscribeNewsletterInFirestore } from '../lib/firebaseStore';
 import { BrandLogo } from './BrandLogo';
 
@@ -67,17 +68,17 @@ export function Footer({ navigate, settings, firebaseUser }: FooterProps) {
       <div className="max-w-[1360px] mx-auto px-5 sm:px-6 lg:px-8 py-14 sm:py-16 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-10 md:gap-8 lg:gap-10">
         {/* Column 1: Maison Identity */}
         <div className="sm:col-span-2 md:col-span-4 space-y-5">
-          <button
-            type="button"
-            onClick={() => navigate({ page: 'home' })}
-            className="text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C49A59]"
+          <a
+            href={routeToPath({ page: 'home' })}
+            onClick={(e) => handleLinkClick(e, { page: 'home' }, navigate)}
+            className="inline-block text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C49A59]"
           >
             <BrandLogo
               size="md"
               subtitle="Luxury Lifestyle Atelier"
               titleClassName="font-serif tracking-[0.2em]"
             />
-          </button>
+          </a>
 
           <p className="text-sm text-[#F7F0E6]/72 leading-relaxed max-w-sm">
             Fine extrait fragrances, precision timepieces, and artisan leather goods curated for discerning patrons across Pakistan.
@@ -118,49 +119,58 @@ export function Footer({ navigate, settings, firebaseUser }: FooterProps) {
           </h3>
           <ul className="space-y-3 text-sm text-[#F7F0E6]/78">
             <li>
-              <button
-                type="button"
-                onClick={() => navigate({ page: 'home' })}
-                className="hover:text-[#DFBA7C] transition-colors text-left cursor-pointer"
+              <a
+                href={routeToPath({ page: 'home' })}
+                onClick={(e) => handleLinkClick(e, { page: 'home' }, navigate)}
+                className="hover:text-[#DFBA7C] transition-colors inline-block"
               >
                 Home
-              </button>
+              </a>
             </li>
             <li>
-              <button
-                type="button"
-                onClick={() => navigate({ page: 'perfumes' })}
-                className="hover:text-[#DFBA7C] transition-colors text-left cursor-pointer"
+              <a
+                href={routeToPath({ page: 'perfumes' })}
+                onClick={(e) => handleLinkClick(e, { page: 'perfumes' }, navigate)}
+                className="hover:text-[#DFBA7C] transition-colors inline-block"
               >
                 Perfumes
-              </button>
+              </a>
             </li>
             <li>
-              <button
-                type="button"
-                onClick={() => navigate({ page: 'watches' })}
-                className="hover:text-[#DFBA7C] transition-colors text-left cursor-pointer"
+              <a
+                href={routeToPath({ page: 'watches' })}
+                onClick={(e) => handleLinkClick(e, { page: 'watches' }, navigate)}
+                className="hover:text-[#DFBA7C] transition-colors inline-block"
               >
                 Watches
-              </button>
+              </a>
             </li>
             <li>
-              <button
-                type="button"
-                onClick={() => navigate({ page: 'bags' })}
-                className="hover:text-[#DFBA7C] transition-colors text-left cursor-pointer"
+              <a
+                href={routeToPath({ page: 'bags' })}
+                onClick={(e) => handleLinkClick(e, { page: 'bags' }, navigate)}
+                className="hover:text-[#DFBA7C] transition-colors inline-block"
               >
                 Bags
-              </button>
+              </a>
             </li>
             <li>
-              <button
-                type="button"
-                onClick={() => navigate({ page: 'about' })}
-                className="hover:text-[#DFBA7C] transition-colors text-left cursor-pointer"
+              <a
+                href={routeToPath({ page: 'decor' })}
+                onClick={(e) => handleLinkClick(e, { page: 'decor' }, navigate)}
+                className="hover:text-[#DFBA7C] transition-colors inline-block"
+              >
+                Decor
+              </a>
+            </li>
+            <li>
+              <a
+                href={routeToPath({ page: 'about' })}
+                onClick={(e) => handleLinkClick(e, { page: 'about' }, navigate)}
+                className="hover:text-[#DFBA7C] transition-colors inline-block"
               >
                 About Us
-              </button>
+              </a>
             </li>
           </ul>
         </div>
@@ -172,49 +182,58 @@ export function Footer({ navigate, settings, firebaseUser }: FooterProps) {
           </h3>
           <ul className="space-y-3 text-sm text-[#F7F0E6]/78">
             <li>
-              <button
-                type="button"
-                onClick={() => navigate({ page: 'track' })}
-                className="hover:text-[#DFBA7C] transition-colors text-left cursor-pointer"
+              <a
+                href={routeToPath({ page: 'track' })}
+                onClick={(e) => handleLinkClick(e, { page: 'track' }, navigate)}
+                className="hover:text-[#DFBA7C] transition-colors inline-block"
               >
                 Track Order
-              </button>
+              </a>
             </li>
             <li>
-              <button
-                type="button"
-                onClick={() => navigate({ page: 'contact' })}
-                className="hover:text-[#DFBA7C] transition-colors text-left cursor-pointer"
+              <a
+                href={routeToPath({ page: 'contact' })}
+                onClick={(e) => handleLinkClick(e, { page: 'contact' }, navigate)}
+                className="hover:text-[#DFBA7C] transition-colors inline-block"
               >
                 Contact Concierge
-              </button>
+              </a>
             </li>
             <li>
-              <button
-                type="button"
-                onClick={() => navigate({ page: 'cart' })}
-                className="hover:text-[#DFBA7C] transition-colors text-left cursor-pointer"
+              <a
+                href={routeToPath({ page: 'cart' })}
+                onClick={(e) => handleLinkClick(e, { page: 'cart' }, navigate)}
+                className="hover:text-[#DFBA7C] transition-colors inline-block"
               >
                 Shopping Bag
-              </button>
+              </a>
             </li>
             <li>
-              <button
-                type="button"
-                onClick={() => navigate({ page: 'account' })}
-                className="hover:text-[#DFBA7C] transition-colors text-left cursor-pointer"
+              <a
+                href={routeToPath({ page: 'account' })}
+                onClick={(e) => handleLinkClick(e, { page: 'account' }, navigate)}
+                className="hover:text-[#DFBA7C] transition-colors inline-block"
               >
                 My Account
-              </button>
+              </a>
             </li>
             <li>
-              <button
-                type="button"
-                onClick={() => navigate({ page: 'admin' })}
-                className="hover:text-[#DFBA7C] transition-colors text-left cursor-pointer"
+              <a
+                href={routeToPath({ page: 'sitemap' })}
+                onClick={(e) => handleLinkClick(e, { page: 'sitemap' }, navigate)}
+                className="hover:text-[#DFBA7C] transition-colors inline-block"
+              >
+                HTML Sitemap
+              </a>
+            </li>
+            <li>
+              <a
+                href={routeToPath({ page: 'admin' })}
+                onClick={(e) => handleLinkClick(e, { page: 'admin' }, navigate)}
+                className="hover:text-[#DFBA7C] transition-colors inline-block"
               >
                 Admin Portal
-              </button>
+              </a>
             </li>
           </ul>
         </div>
@@ -254,7 +273,12 @@ export function Footer({ navigate, settings, firebaseUser }: FooterProps) {
       <div className="border-t border-[#C49A59]/15">
         <div className="max-w-[1360px] mx-auto px-5 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#F7F0E6]/55">
           <p>© {new Date().getFullYear()} House of Rashid. All rights reserved.</p>
-          <p className="tracking-wide">Cash on Delivery · Nationwide Courier · 7-Day Returns</p>
+          <div className="flex flex-wrap items-center gap-4 tracking-wide">
+            <span>Cash on Delivery · Nationwide Courier · 7-Day Returns</span>
+            <a href="/sitemap.xml" className="text-[#C49A59]/80 hover:text-[#DFBA7C] underline">
+              XML Sitemap
+            </a>
+          </div>
         </div>
       </div>
     </footer>

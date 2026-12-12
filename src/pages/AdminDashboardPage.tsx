@@ -1809,6 +1809,7 @@ export function AdminDashboardPage({
                   { key: 'perfumes', label: 'Perfumes' },
                   { key: 'watches', label: 'Watches' },
                   { key: 'bags', label: 'Bags' },
+                  { key: 'decor', label: 'Decor' },
                 ].map((catBtn) => (
                   <button
                     key={catBtn.key}

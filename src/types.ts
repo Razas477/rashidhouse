@@ -135,6 +135,7 @@ export type AppRoute =
   | { page: 'perfumes' }
   | { page: 'watches' }
   | { page: 'bags' }
+  | { page: 'decor' }
   | { page: 'product'; slug: string }
   | { page: 'cart' }
   | { page: 'checkout' }
@@ -145,4 +146,5 @@ export type AppRoute =
   | { page: 'register' }
   | { page: 'account' }
   | { page: 'wishlist' }
-  | { page: 'admin' };
+  | { page: 'admin' }
+  | { page: 'sitemap' };

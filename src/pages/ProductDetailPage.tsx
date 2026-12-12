@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
-import { Film, Heart, Minus, Plus, ShieldCheck, Star, Truck, RefreshCw } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Film, Heart, Minus, Plus, ShieldCheck, Star, Truck, RefreshCw } from 'lucide-react';
 import type { AppRoute, Product, Review } from '../types';
 import { apiFetch, formatPKR } from '../lib/api';
+import { handleLinkClick, routeToPath } from '../lib/routing';
 import { parseProductVideo } from '../lib/media';
 import {
   fetchProductDetailFromFirestore,
@@ -127,8 +128,50 @@ export function ProductDetailPage({
   const notes = (product.scent_notes || '').split('·').map((s) => s.trim()).filter(Boolean);
   const parsedVideo = parseProductVideo(product.video_url);
 
+  const categoryRoute: AppRoute =
+    product.category_slug === 'watches'
+      ? { page: 'watches' }
+      : product.category_slug === 'bags'
+      ? { page: 'bags' }
+      : product.category_slug === 'decor'
+      ? { page: 'decor' }
+      : { page: 'perfumes' };
+
   return (
-    <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-16">
+    <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-12">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#130D0A]/10 text-xs">
+        <a
+          href={routeToPath(categoryRoute)}
+          onClick={(e) => handleLinkClick(e, categoryRoute, navigate)}
+          className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider text-[#4A1019] hover:underline"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back to {product.category_name}</span>
+        </a>
+
+        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[#130D0A]/65">
+          <a
+            href={routeToPath({ page: 'home' })}
+            onClick={(e) => handleLinkClick(e, { page: 'home' }, navigate)}
+            className="hover:text-[#4A1019] hover:underline"
+          >
+            Home
+          </a>
+          <ChevronRight className="w-3.5 h-3.5 opacity-60" />
+          <a
+            href={routeToPath(categoryRoute)}
+            onClick={(e) => handleLinkClick(e, categoryRoute, navigate)}
+            className="hover:text-[#4A1019] hover:underline"
+          >
+            {product.category_name}
+          </a>
+          <ChevronRight className="w-3.5 h-3.5 opacity-60" />
+          <span className="text-[#130D0A] font-medium truncate max-w-[200px] sm:max-w-none">
+            {product.name}
+          </span>
+        </nav>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
         {/* Sticky Image & Video Gallery */}
         <div className="lg:col-span-6 space-y-4">
@@ -156,6 +199,10 @@ export function ProductDetailPage({
               <img
                 src={activeImage || product.primary_image}
                 alt={product.name}
+                fetchPriority="high"
+                decoding="async"
+                width={1000}
+                height={800}
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover bg-white"
               />
@@ -180,6 +227,10 @@ export function ProductDetailPage({
                   <img
                     src={img.image_url}
                     alt={product.name}
+                    loading="lazy"
+                    decoding="async"
+                    width={96}
+                    height={80}
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover"
                   />
@@ -447,7 +498,7 @@ export function ProductDetailPage({
       {related.length > 0 && (
         <section className="pt-10 border-t border-[#130D0A]/10">
           <h2 className="font-serif text-2xl font-semibold mb-6">Related Creations</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
             {related.map((p, idx) => (
               <ProductCard
                 key={p.id}

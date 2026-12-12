@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express, { type Request, type Response, type NextFunction } from 'express';
+import compression from 'compression';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,10 +9,25 @@ import { db, initDatabase } from './server/db.ts';
 initDatabase();
 
 const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', true);
+app.use(compression({ threshold: 1024 }));
+
+const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="10" fill="#130D0A"/><rect x="3" y="3" width="58" height="58" rx="8" fill="none" stroke="#C49A59" stroke-width="2"/><text x="32" y="41" text-anchor="middle" font-family="Georgia,serif" font-size="26" font-weight="bold" fill="#C49A59">HR</text></svg>`;
+app.get('/favicon.ico', (_req, res) => {
+  res.setHeader('Content-Type', 'image/svg+xml');
+  res.setHeader('Cache-Control', 'public, max-age=604800');
+  res.send(FAVICON_SVG);
+});
+
+const publicAssetsDir = path.resolve('public', 'assets');
+if (fs.existsSync(publicAssetsDir)) {
+  app.use('/assets', express.static(publicAssetsDir, { maxAge: '7d', etag: true }));
+}
 
 const uploadsDir = path.resolve('public', 'uploads');
 fs.mkdirSync(uploadsDir, { recursive: true });
-app.use('/uploads', express.static(uploadsDir));
+app.use('/uploads', express.static(uploadsDir, { maxAge: '7d', etag: true }));
 
 const FIREBASE_PROJECT_ID = 'gen-lang-client-0002541605';
 const PRIMARY_FIREBASE_ADMIN_EMAIL = 'argamers3341@gmail.com';
@@ -1265,24 +1281,420 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
   res.json({ ok: true });
 });
 
-// ---------- VITE / STATIC MOUNT ----------
+// ---------- SEO, SITEMAP, ROBOTS & VITE / STATIC MOUNT ----------
+
+interface SitemapProductRow {
+  id: number;
+  slug: string;
+  name: string;
+  price: number;
+  stock: number;
+  short_description: string;
+  description: string;
+  brand: string;
+  sku: string;
+  rating_avg: number;
+  review_count: number;
+  updated_at: string | null;
+  category_name: string;
+  category_slug: string;
+  primary_image: string;
+}
+
+function escHtml(str: string): string {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function escXml(str: string): string {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function resolvePublicOrigin(req: Request): string {
+  const configured = (process.env.SITE_URL || process.env.APP_URL || '').trim().replace(/\/+$/, '');
+  const host = String(req.headers['x-forwarded-host'] || req.get('host') || '').trim();
+  const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https')
+    .split(',')[0]
+    .trim();
+  if (host && !host.startsWith('localhost') && !host.startsWith('127.0.0.1')) {
+    return `${proto}://${host}`;
+  }
+  if (configured) return configured;
+  return host
+    ? `${proto}://${host}`
+    : 'https://ais-pre-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app';
+}
+
+function toAbsoluteAsset(origin: string, urlOrPath: string): string {
+  if (!urlOrPath) {
+    return `${origin}/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM__1__28e86391.jpeg`;
+  }
+  if (/^https?:\/\//i.test(urlOrPath)) return urlOrPath;
+  return `${origin}${urlOrPath.startsWith('/') ? '' : '/'}${urlOrPath}`;
+}
+
+function getSitemapProducts(): SitemapProductRow[] {
+  return db
+    .prepare(
+      `SELECT p.id, p.slug, p.name, p.price, p.stock, p.short_description, p.description, p.brand, p.sku,
+              p.rating_avg, p.review_count, p.updated_at, c.name AS category_name, c.slug AS category_slug,
+              COALESCE(
+                (SELECT pi.image_url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort_order ASC LIMIT 1),
+                ''
+              ) AS primary_image
+       FROM products p
+       JOIN categories c ON c.id = p.category_id
+       ORDER BY p.category_id ASC, p.id ASC`
+    )
+    .all() as unknown as SitemapProductRow[];
+}
+
+app.get('/robots.txt', (req, res) => {
+  const origin = resolvePublicOrigin(req);
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.send(
+    `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /cart\nDisallow: /checkout\nDisallow: /account\nDisallow: /login\nDisallow: /register\n\nSitemap: ${origin}/sitemap.xml\n`
+  );
+});
+
+function handleSitemapXml(req: Request, res: Response) {
+  const origin = resolvePublicOrigin(req);
+  const products = getSitemapProducts();
+  const today = new Date().toISOString().slice(0, 10);
+
+  const staticRoutes = [
+    { path: '/', priority: '1.0', changefreq: 'daily' },
+    { path: '/perfumes', priority: '0.9', changefreq: 'daily' },
+    { path: '/watches', priority: '0.9', changefreq: 'daily' },
+    { path: '/bags', priority: '0.9', changefreq: 'daily' },
+    { path: '/decor', priority: '0.9', changefreq: 'daily' },
+    { path: '/about', priority: '0.7', changefreq: 'monthly' },
+    { path: '/contact', priority: '0.7', changefreq: 'monthly' },
+    { path: '/track-order', priority: '0.6', changefreq: 'weekly' },
+    { path: '/sitemap', priority: '0.6', changefreq: 'weekly' },
+  ];
+
+  const entries: string[] = staticRoutes.map(
+    (r) => `  <url>
+    <loc>${escXml(`${origin}${r.path}`)}</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>${r.changefreq}</changefreq>
+    <priority>${r.priority}</priority>
+  </url>`
+  );
+
+  for (const prod of products) {
+    const lastmod = (prod.updated_at || today).slice(0, 10);
+    const imgUrl = toAbsoluteAsset(origin, prod.primary_image);
+    entries.push(`  <url>
+    <loc>${escXml(`${origin}/product/${prod.slug}`)}</loc>
+    <lastmod>${escXml(lastmod)}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>${escXml(imgUrl)}</image:loc>
+      <image:title>${escXml(prod.name)}</image:title>
+    </image:image>
+  </url>`);
+  }
+
+  res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.send(
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${entries.join('\n')}\n</urlset>\n`
+  );
+}
+
+app.get('/sitemap.xml', handleSitemapXml);
+app.get('/sitemap.mel', handleSitemapXml);
+
+function injectServerSeo(template: string, rawPath: string, origin: string): string {
+  const clean =
+    rawPath
+      .split('?')[0]
+      .split('#')[0]
+      .replace(/\/+$/, '')
+      .replace(/\.html$/i, '') || '/';
+
+  const normalizedPath = clean === '/index' ? '/' : clean === '/track' ? '/track-order' : clean;
+  const canonicalUrl = `${origin}${normalizedPath}`;
+  const defaultImg = toAbsoluteAsset(
+    origin,
+    '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM__1__28e86391.jpeg'
+  );
+
+  let title = 'House of Rashid — Luxury Perfumes, Watches & Bags';
+  let description =
+    'Shop long-lasting extrait perfumes, precision watches, and leather handbags in Pakistan at House of Rashid. Enjoy free delivery and Cash on Delivery.';
+  let robots = 'index, follow, max-image-preview:large';
+  let ogType = 'website';
+  let image = defaultImg;
+  let jsonLd: unknown = {
+    '@context': 'https://schema.org',
+    '@type': 'Store',
+    name: 'House of Rashid',
+    url: origin,
+    image: defaultImg,
+    description,
+    priceRange: 'PKR 4,499 - PKR 32,999',
+    address: { '@type': 'PostalAddress', addressCountry: 'PK' },
+  };
+
+  if (normalizedPath === '/perfumes') {
+    title = 'Luxury Perfumes in Pakistan — Deep Ember & More | House of Rashid';
+    description =
+      'Shop long-lasting extrait perfumes for men, women, and unisex patrons in Pakistan. Explore Deep Ember, Sharp Horizon, Roseveil, Prism Dew & Royal Ridge.';
+    jsonLd = {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: 'House of Rashid Luxury Perfumes',
+      url: canonicalUrl,
+      description,
+    };
+  } else if (normalizedPath === '/watches') {
+    title = 'Luxury & Dress Watches in Pakistan | House of Rashid Horology';
+    description =
+      'Discover precision dress, automatic, two-tone gold, ceramic, and silicone watches in Pakistan starting PKR 5,000 with Cash on Delivery.';
+    image = toAbsoluteAsset(origin, '/assets/images/showcase-watch-banner.jpg');
+    jsonLd = {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: 'House of Rashid Watches Collection',
+      url: canonicalUrl,
+      description,
+    };
+  } else if (normalizedPath === '/bags') {
+    title = 'Designer Leather Handbags & Totes in Pakistan | House of Rashid';
+    description =
+      'Shop structured satchels, cognac leather totes, bucket bags, and 3-piece handbag ensembles across Pakistan with free delivery.';
+    image = toAbsoluteAsset(origin, '/assets/images/showcase-bag-banner.jpg');
+    jsonLd = {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: 'House of Rashid Leather Bags',
+      url: canonicalUrl,
+      description,
+    };
+  } else if (normalizedPath === '/decor') {
+    title = 'Bespoke Decor & House of Rashid Signature Board | House of Rashid';
+    description =
+      'Explore bespoke interior decor, illuminated House of Rashid walnut & brass wall boards, marble bakhoor burners, and vanity trays across Pakistan.';
+    image = toAbsoluteAsset(origin, '/assets/decor/rashid-board.jpg');
+    jsonLd = {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: 'House of Rashid Decor Collection',
+      url: canonicalUrl,
+      description,
+    };
+  } else if (normalizedPath === '/about') {
+    title = 'About House of Rashid — Luxury Perfumes, Watches & Bags Atelier';
+    description =
+      'Learn about House of Rashid devotion to fine perfumery, precision horology, leathercraft, and 7-day easy returns across Pakistan.';
+    image = toAbsoluteAsset(origin, '/assets/images/showcase-about.jpg');
+  } else if (normalizedPath === '/contact') {
+    title = 'Contact House of Rashid Concierge | Customer Support Pakistan';
+    description =
+      'Reach House of Rashid for fragrance consultations, gift hampers, WhatsApp support, or order inquiries across Pakistan.';
+  } else if (normalizedPath === '/track-order') {
+    title = 'Track Your Order | House of Rashid Pakistan';
+    description =
+      'Check live courier and dispatch updates for your House of Rashid order using your order number and phone number.';
+  } else if (normalizedPath === '/sitemap') {
+    title = 'HTML Sitemap — All Pages & Products | House of Rashid';
+    description =
+      'Browse every category, concierge page, and signature perfume, watch, and leather handbag at House of Rashid.';
+  } else if (
+    ['/cart', '/checkout', '/login', '/register', '/account', '/wishlist', '/admin'].includes(
+      normalizedPath
+    )
+  ) {
+    robots = 'noindex, nofollow';
+    title = `${normalizedPath.slice(1).charAt(0).toUpperCase() + normalizedPath.slice(2)} | House of Rashid`;
+  } else if (normalizedPath.startsWith('/product/')) {
+    const slug = decodeURIComponent(normalizedPath.slice('/product/'.length)).trim();
+    const row = db
+      .prepare(
+        `SELECT p.id, p.slug, p.name, p.price, p.stock, p.short_description, p.description, p.brand, p.sku,
+                p.rating_avg, p.review_count, p.updated_at, c.name AS category_name, c.slug AS category_slug,
+                COALESCE(
+                  (SELECT pi.image_url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort_order ASC LIMIT 1),
+                  ''
+                ) AS primary_image
+         FROM products p
+         JOIN categories c ON c.id = p.category_id
+         WHERE p.slug = ?
+         LIMIT 1`
+      )
+      .get(slug) as unknown as SitemapProductRow | undefined;
+
+    if (row) {
+      title = `${row.name} (${row.category_name}) | House of Rashid`;
+      description = `${row.short_description} Now PKR ${Math.round(row.price).toLocaleString('en-PK')} with free shipping and Cash on Delivery across Pakistan.`.slice(
+        0,
+        160
+      );
+      ogType = 'product';
+      image = toAbsoluteAsset(origin, row.primary_image);
+      const imgs = (
+        db
+          .prepare('SELECT image_url FROM product_images WHERE product_id = ? ORDER BY is_primary DESC, sort_order ASC')
+          .all(row.id) as unknown as Array<{ image_url: string }>
+      ).map((i) => toAbsoluteAsset(origin, i.image_url));
+
+      jsonLd = [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'Product',
+          name: row.name,
+          image: imgs.length > 0 ? imgs : [image],
+          description: row.description || row.short_description,
+          sku: row.sku,
+          brand: { '@type': 'Brand', name: row.brand || 'House of Rashid' },
+          category: row.category_name,
+          offers: {
+            '@type': 'Offer',
+            url: canonicalUrl,
+            priceCurrency: 'PKR',
+            price: Math.round(row.price),
+            availability: row.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+            itemCondition: 'https://schema.org/NewCondition',
+          },
+          ...(row.review_count > 0
+            ? {
+                aggregateRating: {
+                  '@type': 'AggregateRating',
+                  ratingValue: Number(row.rating_avg || 4.9).toFixed(1),
+                  reviewCount: row.review_count,
+                },
+              }
+            : {}),
+        },
+        {
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
+            { '@type': 'ListItem', position: 2, name: row.category_name, item: `${origin}/${row.category_slug}` },
+            { '@type': 'ListItem', position: 3, name: row.name, item: canonicalUrl },
+          ],
+        },
+      ];
+    }
+  }
+
+  const headBlock = `    <title>${escHtml(title)}</title>
+    <meta name="description" content="${escHtml(description)}" />
+    <meta name="robots" content="${escHtml(robots)}" />
+    <link rel="canonical" href="${escHtml(canonicalUrl)}" />
+    <meta property="og:site_name" content="House of Rashid" />
+    <meta property="og:locale" content="en_PK" />
+    <meta property="og:type" content="${escHtml(ogType)}" />
+    <meta property="og:title" content="${escHtml(title)}" />
+    <meta property="og:description" content="${escHtml(description)}" />
+    <meta property="og:url" content="${escHtml(canonicalUrl)}" />
+    <meta property="og:image" content="${escHtml(image)}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="${escHtml(title)}" />
+    <meta name="twitter:description" content="${escHtml(description)}" />
+    <meta name="twitter:image" content="${escHtml(image)}" />
+    <script id="hr-jsonld" type="application/ld+json">${JSON.stringify(jsonLd)}</script>`;
+
+  let html = template;
+  const titleMatch = html.match(/<title>[\s\S]*?<\/title>/i);
+  if (!titleMatch) return html;
+  html = html.replace(/<title>[\s\S]*?<\/title>/i, headBlock);
+  const blockStart = html.indexOf(headBlock);
+  const blockEnd = blockStart + headBlock.length;
+  const headEnd = html.indexOf('</head>');
+  if (blockStart !== -1 && headEnd !== -1) {
+    let tailHead = html.slice(blockEnd, headEnd);
+    const stripPatterns = [
+      /<meta\s+name="description"[^>]*>\s*/gi,
+      /<meta\s+name="robots"[^>]*>\s*/gi,
+      /<link\s+rel="canonical"[^>]*>\s*/gi,
+      /<meta\s+property="og:[^"]*"[^>]*>\s*/gi,
+      /<meta\s+name="twitter:[^"]*"[^>]*>\s*/gi,
+      /<script\s+id="hr-jsonld"[^>]*>[\s\S]*?<\/script>\s*/gi,
+    ];
+    for (const pat of stripPatterns) {
+      tailHead = tailHead.replace(pat, '');
+    }
+    html = html.slice(0, blockEnd) + '\n' + tailHead + html.slice(headEnd);
+  }
+  return html;
+}
 
 const PORT = 3000;
 
 async function startServer() {
   if (process.env.NODE_ENV === 'production') {
     const distDir = path.resolve('dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+    app.use(
+      '/assets',
+      express.static(path.join(distDir, 'assets'), { maxAge: '1y', immutable: true })
+    );
+    app.use(
+      express.static(distDir, {
+        index: false,
+        maxAge: '7d',
+      })
+    );
+    const prodTemplate = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
+    app.get('*', (req, res) => {
+      if (req.path.startsWith('/api/')) {
+        res.status(404).json({ error: 'Not found' });
+        return;
+      }
+      const origin = resolvePublicOrigin(req);
+      const html = injectServerSeo(prodTemplate, req.path, origin);
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.send(html);
     });
   } else {
     const { createServer } = await import('vite');
     const vite = await createServer({
       server: { middlewareMode: true },
-      appType: 'spa',
+      appType: 'custom',
     });
     app.use(vite.middlewares);
+    app.get('*', async (req, res, next) => {
+      if (req.path.startsWith('/api/')) {
+        next();
+        return;
+      }
+      const ext = path.extname(req.path).toLowerCase();
+      if (ext && ext !== '.html') {
+        next();
+        return;
+      }
+      try {
+        const rawTemplate = fs.readFileSync(path.resolve('index.html'), 'utf8');
+        const transformed = await vite.transformIndexHtml(req.originalUrl, rawTemplate);
+        const origin = resolvePublicOrigin(req);
+        const html = injectServerSeo(transformed, req.path, origin);
+        res
+          .status(200)
+          .set({
+            'Content-Type': 'text/html; charset=utf-8',
+            'Cache-Control': 'no-cache',
+          })
+          .end(html);
+      } catch (err) {
+        vite.ssrFixStacktrace(err as Error);
+        next(err);
+      }
+    });
   }
 
   app.listen(PORT, '0.0.0.0', () => {
