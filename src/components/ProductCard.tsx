@@ -35,7 +35,18 @@ export function ProductCard({
   const displayName = product.name.replace(' (Sample)', '');
   const isPerfume = product.category_slug === 'perfumes';
   const isBag = product.category_slug === 'bags';
-  const useContainFraming = isPerfume || isBag;
+  const isDecor = product.category_slug === 'decor';
+  const useContainFraming = isPerfume || isBag || isDecor;
+  const frameBgClass = isDecor ? 'bg-[#0B0908]' : useContainFraming ? 'bg-[#F6F5F1]' : 'bg-[#F4ECE0]';
+  const containImgClass = isDecor
+    ? 'object-contain bg-[#0B0908] p-0.5 sm:p-1'
+    : 'object-contain bg-[#F6F5F1] p-1 sm:p-1.5';
+  const sizeMatch = (product.scent_notes || '').match(/Size:\s*([^·]+)/i);
+  const subtitleText = isDecor
+    ? [product.sub_collection || product.brand || product.category_name, sizeMatch?.[1]?.trim()]
+        .filter(Boolean)
+        .join(' · ')
+    : `${product.brand || product.category_name} · ${product.gender}`;
   const primaryImage = product.primary_image || product.images?.[0]?.image_url || '';
   const secondaryImage =
     product.images?.find((img) => img.image_url && img.image_url !== primaryImage)?.image_url || '';
@@ -51,9 +62,7 @@ export function ProductCard({
       }`}
     >
       <div
-        className={`group/media relative aspect-square sm:aspect-[4/3] ${
-          useContainFraming ? 'bg-[#F6F5F1]' : 'bg-[#F4ECE0]'
-        } overflow-hidden`}
+        className={`group/media relative aspect-square sm:aspect-[4/3] ${frameBgClass} overflow-hidden`}
       >
         <a
           href={productHref}
@@ -74,7 +83,7 @@ export function ProductCard({
                 referrerPolicy="no-referrer"
                 onError={() => setFailedPrimarySrc(primaryImage)}
                 className={`w-full h-full ${
-                  useContainFraming ? 'object-contain bg-[#F6F5F1] p-1 sm:p-1.5' : 'object-cover'
+                  useContainFraming ? containImgClass : 'object-cover'
                 } transition-all duration-300 ${
                   hasHoverSwap
                     ? 'group-hover/media:opacity-0 group-focus-within/media:opacity-0'
@@ -93,7 +102,7 @@ export function ProductCard({
                   referrerPolicy="no-referrer"
                   onError={() => setFailedSecondarySrc(secondaryImage)}
                   className={`absolute inset-0 w-full h-full ${
-                    useContainFraming ? 'object-contain bg-[#F6F5F1] p-1 sm:p-1.5' : 'object-cover'
+                    useContainFraming ? containImgClass : 'object-cover'
                   } opacity-0 transition-all duration-300 group-hover/media:opacity-100 group-hover/media:scale-[1.02] group-focus-within/media:opacity-100`}
                 />
               )}
@@ -133,7 +142,7 @@ export function ProductCard({
       <div className="p-2.5 sm:p-4 flex-1 flex flex-col justify-between gap-2 sm:gap-3 text-center">
         <div>
           <div className="text-[10px] sm:text-[11px] text-[#130D0A]/55 tracking-wide mb-0.5 sm:mb-1 truncate">
-            {product.brand || product.category_name} · {product.gender}
+            {subtitleText}
           </div>
           <a
             href={productHref}

@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
-import { ArrowLeft, ChevronRight, Film, Heart, Minus, Plus, ShieldCheck, Star, Truck, RefreshCw } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Film, Heart, MessageCircle, Minus, Plus, ShieldCheck, Star, Truck, RefreshCw } from 'lucide-react';
 import type { AppRoute, Product, Review } from '../types';
 import { apiFetch, formatPKR } from '../lib/api';
 import { handleLinkClick, routeToPath } from '../lib/routing';
 import { parseProductVideo } from '../lib/media';
+import { buildWhatsAppOrderUrl } from '../lib/whatsapp';
 import {
   fetchProductDetailFromFirestore,
   submitReviewToFirestore,
@@ -16,6 +17,7 @@ interface ProductDetailPageProps {
   slug: string;
   firestoreSeeded?: boolean;
   firebaseUser?: User | null;
+  contactWhatsapp?: string;
   wishlistedIds: number[];
   onToggleWishlist: (id: number) => void;
   onAddToCart: (id: number, quantity?: number) => Promise<void>;
@@ -26,6 +28,7 @@ export function ProductDetailPage({
   slug,
   firestoreSeeded,
   firebaseUser,
+  contactWhatsapp,
   wishlistedIds,
   onToggleWishlist,
   onAddToCart,
@@ -177,7 +180,9 @@ export function ProductDetailPage({
         <div className="lg:col-span-6 space-y-4">
           <div
             className={`aspect-[5/4] border border-[#130D0A]/10 overflow-hidden ${
-              product.category_slug === 'perfumes' || product.category_slug === 'bags'
+              product.category_slug === 'decor'
+                ? 'bg-[#0B0908]'
+                : product.category_slug === 'perfumes' || product.category_slug === 'bags'
                 ? 'bg-[#F6F5F1]'
                 : 'bg-[#130D0A]'
             }`}
@@ -211,7 +216,9 @@ export function ProductDetailPage({
                 height={800}
                 referrerPolicy="no-referrer"
                 className={`w-full h-full ${
-                  product.category_slug === 'perfumes' || product.category_slug === 'bags'
+                  product.category_slug === 'decor'
+                    ? 'object-contain bg-[#0B0908] p-2'
+                    : product.category_slug === 'perfumes' || product.category_slug === 'bags'
                     ? 'object-contain bg-[#F6F5F1] p-2 sm:p-4'
                     : 'object-cover bg-white'
                 }`}
@@ -229,7 +236,9 @@ export function ProductDetailPage({
                     setShowVideo(false);
                   }}
                   className={`w-24 h-20 border overflow-hidden ${
-                    product.category_slug === 'perfumes' || product.category_slug === 'bags'
+                    product.category_slug === 'decor'
+                      ? 'bg-[#0B0908]'
+                      : product.category_slug === 'perfumes' || product.category_slug === 'bags'
                       ? 'bg-[#F6F5F1]'
                       : ''
                   } ${
@@ -247,7 +256,9 @@ export function ProductDetailPage({
                     height={80}
                     referrerPolicy="no-referrer"
                     className={`w-full h-full ${
-                      product.category_slug === 'perfumes' || product.category_slug === 'bags'
+                      product.category_slug === 'decor'
+                        ? 'object-contain p-0.5'
+                        : product.category_slug === 'perfumes' || product.category_slug === 'bags'
                         ? 'object-contain p-1'
                         : 'object-cover'
                     }`}
@@ -390,6 +401,21 @@ export function ProductDetailPage({
               <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-[#4A1019] text-[#4A1019]' : ''}`} />
             </button>
           </div>
+
+          {product.category_slug === 'decor' && (
+            <a
+              href={buildWhatsAppOrderUrl(
+                contactWhatsapp,
+                `Assalam-o-Alaikum House of Rashid, I want to customize "${product.name}" (SKU: ${product.sku}) with custom size, wording, or finish.`
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full h-11 px-5 bg-[#130D0A] border border-[#C49A59]/55 text-[#DFBA7C] hover:bg-[#1E1410] hover:text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-colors"
+            >
+              <MessageCircle className="w-4 h-4 shrink-0" />
+              <span>Customize Size or Design on WhatsApp</span>
+            </a>
+          )}
 
           <div className="grid grid-cols-3 gap-3 pt-4 border-t border-[#130D0A]/10 text-xs text-[#130D0A]/75">
             <div className="flex items-center gap-2 bg-white p-3 border border-[#130D0A]/10">

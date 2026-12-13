@@ -7,10 +7,12 @@ import { queryStaticCatalog } from '../data/catalog';
 import { CATEGORY_CIRCLES, type SliderCategorySlug } from '../data/storefrontLayout';
 import { handleLinkClick, routeToPath } from '../lib/routing';
 import { ProductCard } from '../components/ProductCard';
+import { CustomDecorBanner } from '../components/CustomDecorBanner';
 
 interface CollectionPageProps {
   categorySlug: SliderCategorySlug;
   firestoreSeeded?: boolean;
+  contactWhatsapp?: string;
   wishlistedIds: number[];
   onToggleWishlist: (id: number) => void;
   onAddToCart: (id: number) => void;
@@ -46,15 +48,24 @@ const CATEGORY_META: Record<
   },
   decor: {
     title: 'Decor Showcase',
-    subtitle: 'House of Rashid Architectural Boards, Brass Trays & Interior Pieces (Placeholder Catalog)',
-    banner: '/assets/decor/rashid-board.jpg',
-    subCollections: ['All', 'Wall Boards & Plaques', 'Tabletop & Trays', 'Bakhoor & Marble'],
+    subtitle: 'Handcrafted 3D Acrylic Islamic Wall Art, Signboards & Clocks (1 × 2 ft & 2 × 3 ft)',
+    banner: '/assets/decor/durood-ibrahimi-gold-board.jpg',
+    subCollections: [
+      'All',
+      '3D Acrylic Wall Art',
+      '3D Acrylic Signboards',
+      '3D Acrylic Clocks',
+      'Wall Boards & Plaques',
+      'Tabletop & Trays',
+      'Bakhoor & Marble',
+    ],
   },
 };
 
 export function CollectionPage({
   categorySlug,
   firestoreSeeded,
+  contactWhatsapp,
   wishlistedIds,
   onToggleWishlist,
   onAddToCart,
@@ -542,6 +553,12 @@ export function CollectionPage({
             )}
           </div>
         </div>
+
+        {categorySlug === 'decor' && (
+          <div className="mt-8 sm:mt-10">
+            <CustomDecorBanner contactWhatsapp={contactWhatsapp} />
+          </div>
+        )}
       </div>
 
       {/* Mobile Slide-Over Filter Drawer */}

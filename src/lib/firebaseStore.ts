@@ -167,6 +167,9 @@ const LEGACY_CATALOG_PRICE_UPGRADES: Record<
     price: number;
     old_price: number;
     discount_percent: number;
+    scent_notes?: string;
+    short_description?: string;
+    description?: string;
   }
 > = {
   'deep-ember': { legacyPrices: [19999, 5499], capAbove20k: false, price: 4399, old_price: 5499, discount_percent: 20 },
@@ -194,6 +197,51 @@ const LEGACY_CATALOG_PRICE_UPGRADES: Record<
   'rado-quartz-full-pave-ruby-two-tone': { legacyPrices: [17499], capAbove20k: true, price: 6500, old_price: 7470, discount_percent: 13 },
   'rolex-datejust-emerald-green-two-tone': { legacyPrices: [18499], capAbove20k: true, price: 5500, old_price: 6250, discount_percent: 12 },
   'rolex-day-date-gold-honeycomb-baguette': { legacyPrices: [19499], capAbove20k: true, price: 11000, old_price: 13750, discount_percent: 20 },
+  'alif-lam-mim-ra-3d-acrylic-wall-art': {
+    legacyPrices: [6999, 4500],
+    price: 3600,
+    old_price: 4500,
+    discount_percent: 20,
+  },
+  'loh-e-qurani-3d-gold-acrylic-wall-art': {
+    legacyPrices: [8999, 4500],
+    price: 3600,
+    old_price: 4500,
+    discount_percent: 20,
+  },
+  'durood-e-ibrahimi-3d-acrylic-signboard': {
+    legacyPrices: [9999, 9000],
+    price: 7200,
+    old_price: 9000,
+    discount_percent: 20,
+    scent_notes: 'Size: 2 × 3 ft · Mirror Gold Arabic Script · Warm Backlight',
+    short_description: '2 × 3 ft handcrafted 3D mirror gold & glossy black acrylic Durood-e-Ibrahimi signboard with warm halo.',
+    description: 'Luxury rounded-pill 3D acrylic wall signboard bearing complete Durood-e-Ibrahimi calligraphy in raised mirror gold with matching arabesque side motifs and warm backlit aura. Standard size: 2 × 3 ft (custom sizes & colors available on WhatsApp).',
+  },
+  'royal-roman-3d-acrylic-wall-clock': {
+    legacyPrices: [7499, 7500],
+    price: 6000,
+    old_price: 7500,
+    discount_percent: 20,
+  },
+  'house-of-rashid-custom-business-signboard': {
+    legacyPrices: [11999, 6000],
+    price: 4800,
+    old_price: 6000,
+    discount_percent: 20,
+    scent_notes: 'Size: 1 × 2 ft · Custom Brand Name & Logo · Warm LED Halo',
+    short_description: '1 × 2 ft custom 3D mirror gold & black acrylic business signboard personalized with your logo, website, and contacts.',
+    description: 'Executive rounded-rectangle 3D acrylic office, salon, and boutique signboard tailored with your custom brand crest, tagline, social handles, and WhatsApp number in mirror gold with warm ambient LED halo. Standard size: 1 × 2 ft (any custom dimension crafted to order).',
+  },
+  'durood-o-salaam-3d-acrylic-signboard': {
+    legacyPrices: [9499, 6000],
+    price: 4800,
+    old_price: 6000,
+    discount_percent: 20,
+    scent_notes: 'Size: 1 × 2 ft · Mirror Gold Calligraphy · Warm LED Halo',
+    short_description: '1 × 2 ft 3D mirror gold & black acrylic Durood-o-Salaam wall signboard with ornate side borders.',
+    description: 'Refined 3D acrylic entrance and living-room signboard displaying Ya Rasool Allah / Ya Habib Allah Durood-o-Salaam calligraphy in mirror gold acrylic with brass-toned mounting pins and soft warm backlighting. Standard size: 1 × 2 ft (custom sizes available on WhatsApp).',
+  },
 };
 
 function matchesLegacyCatalogPricing(
@@ -265,9 +313,9 @@ function mapDocToProduct(docId: string, data: Record<string, unknown>): Product 
     watch_style: String(data.watch_style || ''),
     bag_type: String(data.bag_type || ''),
     color: String(data.color || ''),
-    scent_notes: String(data.scent_notes || ''),
-    short_description: String(data.short_description || ''),
-    description: String(data.description || ''),
+    scent_notes: pricingUpgrade?.scent_notes || String(data.scent_notes || ''),
+    short_description: pricingUpgrade?.short_description || String(data.short_description || ''),
+    description: pricingUpgrade?.description || String(data.description || ''),
     featured: Number(data.featured) || 0,
     is_best_seller: Number(data.is_best_seller) || 0,
     is_new_arrival: Number(data.is_new_arrival) || 0,
@@ -1230,8 +1278,8 @@ export async function seedCatalogToFirestore(payload: {
       payload.settings.hero_subtitle || 'Premium Perfumes. Timeless Elegance.',
       240
     ),
-    contact_phone: clampStr(payload.settings.contact_phone || '+92 304 105863', 60),
-    contact_whatsapp: clampStr(payload.settings.contact_whatsapp || '0304 105863', 60),
+    contact_phone: clampStr(payload.settings.contact_phone || '+92 300 4105863', 60),
+    contact_whatsapp: clampStr(payload.settings.contact_whatsapp || '0300 4105863', 60),
     contact_email: clampStr(
       payload.settings.contact_email || 'concierge@houseofrashid.shop',
       160
@@ -1287,6 +1335,14 @@ export async function seedCatalogToFirestore(payload: {
             description: 'Structured leather totes, knotted-handle crossbody bags, and tasseled satchels.',
             banner_image: '/assets/bags/knot-handle-navy-bag.jpg',
             display_order: 3,
+          },
+          {
+            id: 4,
+            name: 'Decor',
+            slug: 'decor',
+            description: 'Handcrafted 3D acrylic Islamic wall art, Durood & business signboards, and Roman numeral clocks.',
+            banner_image: '/assets/decor/durood-ibrahimi-gold-board.jpg',
+            display_order: 4,
           },
         ];
 

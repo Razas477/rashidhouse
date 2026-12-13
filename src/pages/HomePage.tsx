@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play, Star } from 'lucide-react';
 import type { AppRoute, Product, Review } from '../types';
 import { ProductCard } from '../components/ProductCard';
+import { CustomDecorBanner } from '../components/CustomDecorBanner';
 import { CinematicCampaign } from '../components/CinematicCampaign';
 import { HeroBannerSlider } from '../components/HeroBannerSlider';
 import { handleLinkClick, routeToPath } from '../lib/routing';
@@ -69,7 +70,8 @@ export function HomePage({
     .slice(0, 4);
   const featuredDecor = allProducts
     .filter((p) => p.category_slug === 'decor')
-    .slice(0, 4);
+    .sort((a, b) => b.id - a.id)
+    .slice(0, 6);
 
   const activeReview = reviews[reviewIdx] || reviews[0];
   const runwayItems = bestSellers.length > 0 ? [...bestSellers, ...bestSellers] : [];
@@ -298,7 +300,7 @@ export function HomePage({
                     Bespoke Decor Showcase
                   </p>
                   <h3 className="font-serif text-xl sm:text-2xl font-semibold mb-4">
-                    House of Rashid Architectural Boards &amp; Brass Accents
+                    3D Acrylic Wall Art, Signboards &amp; Bespoke Clocks
                   </h3>
                   <a
                     href={routeToPath({ page: 'decor' })}
@@ -413,7 +415,7 @@ export function HomePage({
                   <div className="flex items-end justify-between mb-5 sm:mb-7">
                     <div>
                       <p className="text-xs tracking-[0.18em] uppercase text-[#4A1019]">
-                        Signature Board &amp; Interiors
+                        3D Acrylic Wall Art, Signboards &amp; Clocks
                       </p>
                       <h2 className="font-serif text-2xl sm:text-3xl font-semibold">Bespoke Decor</h2>
                     </div>
@@ -425,7 +427,7 @@ export function HomePage({
                       View All Decor
                     </a>
                   </div>
-                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-6">
                     {featuredDecor.map((p, idx) => (
                       <ProductCard
                         key={p.id}
@@ -437,6 +439,9 @@ export function HomePage({
                         animateIndex={idx}
                       />
                     ))}
+                  </div>
+                  <div className="mt-6 sm:mt-8">
+                    <CustomDecorBanner contactWhatsapp={settings.contact_whatsapp} compact />
                   </div>
                 </div>
               )}

@@ -21,7 +21,13 @@
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/bags</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/decor</loc>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
@@ -387,6 +393,66 @@
     <image:image>
       <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/aistudio/Create_different_product_showcas__cf4616c3_3e6abf9f.jpg</image:loc>
       <image:title>Rolex Day-Date Gold Honeycomb Baguette-Bezel</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/alif-lam-mim-ra-3d-acrylic-wall-art</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/decor/alif-lam-mim-ra-silver-round.jpg</image:loc>
+      <image:title>Alif Laam Meem Raa 3D Acrylic Round Wall Art</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/loh-e-qurani-3d-gold-acrylic-wall-art</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/decor/loh-e-qurani-gold-round.jpg</image:loc>
+      <image:title>Loh-e-Qurani 3D Gold Acrylic Wall Art</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/durood-e-ibrahimi-3d-acrylic-signboard</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/decor/durood-ibrahimi-gold-board.jpg</image:loc>
+      <image:title>Durood-e-Ibrahimi 3D Acrylic Signboard</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/royal-roman-3d-acrylic-wall-clock</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/decor/roman-numeral-acrylic-clock.jpg</image:loc>
+      <image:title>Royal Roman 3D Acrylic Wall Clock</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/house-of-rashid-custom-business-signboard</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/decor/house-of-rashid-business-board.jpg</image:loc>
+      <image:title>House of Rashid Custom Business Signboard</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/durood-o-salaam-3d-acrylic-signboard</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/decor/durood-o-salaam-gold-board.jpg</image:loc>
+      <image:title>Durood-o-Salaam 3D Acrylic Signboard</image:title>
     </image:image>
   </url>
 </urlset>

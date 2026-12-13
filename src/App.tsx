@@ -507,6 +507,7 @@ export default function App() {
             <CollectionPage
               categorySlug={route.page}
               firestoreSeeded={firestoreSeeded}
+              contactWhatsapp={settings.contact_whatsapp}
               wishlistedIds={wishlistedIds}
               onToggleWishlist={handleToggleWishlist}
               onAddToCart={(id) => handleAddToCart(id, 1)}
@@ -518,6 +519,7 @@ export default function App() {
               slug={route.slug}
               firestoreSeeded={firestoreSeeded}
               firebaseUser={firebaseUser}
+              contactWhatsapp={settings.contact_whatsapp}
               wishlistedIds={wishlistedIds}
               onToggleWishlist={handleToggleWishlist}
               onAddToCart={handleAddToCart}

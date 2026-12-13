@@ -199,18 +199,18 @@ export function buildSeoForRoute(
       };
     case 'decor':
       return {
-        title: 'Bespoke Decor & House of Rashid Signature Board | House of Rashid',
+        title: '3D Acrylic Islamic Wall Art, Signboards & Clocks | House of Rashid',
         description:
-          'Explore bespoke interior decor, illuminated House of Rashid walnut & brass wall boards, marble bakhoor burners, and vanity trays across Pakistan.',
+          'Shop custom 3D acrylic Islamic wall art, Durood signboards, clocks, and personalized business boards in Pakistan with WhatsApp custom sizing.',
         robots: 'index, follow, max-image-preview:large',
-        image: toAbsoluteUrl(origin, '/assets/decor/rashid-board.jpg'),
+        image: toAbsoluteUrl(origin, '/assets/decor/durood-ibrahimi-gold-board.jpg'),
         type: 'website',
         jsonLd: {
           '@context': 'https://schema.org',
           '@type': 'CollectionPage',
-          name: 'House of Rashid Decor Collection',
+          name: 'House of Rashid 3D Acrylic Decor Collection',
           url: canonicalUrl,
-          description: 'Architectural wall boards, brass trays, and bespoke interior decor pieces.',
+          description: 'Handcrafted 3D acrylic wall art, Islamic signboards, clocks, and custom business signage.',
         },
       };
     case 'about':
