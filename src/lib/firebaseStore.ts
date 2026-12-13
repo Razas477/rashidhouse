@@ -104,9 +104,9 @@ const UPDATED_PERFUME_IMAGES: Record<string, string[]> = {
     '/assets/perfumes/deep-ember-set.jpg',
   ],
   'sharp-horizon': [
-    '/assets/perfumes/sharp-horizon-bottle-zoom.jpg',
-    '/assets/perfumes/sharp-horizon-box.jpg',
-    '/assets/perfumes/sharp-horizon-set.jpg',
+    '/assets/perfumes/sharp-horizon-bottle-v2.jpg',
+    '/assets/perfumes/sharp-horizon-box-v2.jpg',
+    '/assets/perfumes/sharp-horizon-set-v2.jpg',
   ],
   roseveil: [
     '/assets/perfumes/roseveil-bottle.jpg',
@@ -138,6 +138,9 @@ const OUTDATED_PERFUME_MARKERS = [
   'image_4db1c896',
   'Apply_sticker_and_change_background_14f14cd5',
   'sharp-horizon-bottle.jpg',
+  'sharp-horizon-bottle-zoom.jpg',
+  'sharp-horizon-box.jpg',
+  'sharp-horizon-set.jpg',
 ];
 
 const PRIOR_PRIMARY_PERFUME_IMAGES = new Set([
@@ -152,6 +155,7 @@ const PRIOR_PRIMARY_PERFUME_IMAGES = new Set([
   '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.01_PM__1__9221c67c.jpeg',
   '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM_452e6cc2.jpeg',
   '/assets/perfumes/sharp-horizon-bottle.jpg',
+  '/assets/perfumes/sharp-horizon-bottle-zoom.jpg',
 ]);
 
 const LEGACY_CATALOG_PRICE_UPGRADES: Record<
@@ -335,6 +339,7 @@ export async function fetchStorefrontFromFirestore(): Promise<{
         let bannerImg = String(data.banner_image || '');
         if (
           catSlug === 'perfumes' &&
+          bannerImg !== '/assets/perfumes/sharp-horizon-set.jpg' &&
           OUTDATED_PERFUME_MARKERS.some((m) => bannerImg.includes(m))
         ) {
           bannerImg = '/assets/perfumes/sharp-horizon-set.jpg';
