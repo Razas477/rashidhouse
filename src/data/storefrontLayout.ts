@@ -85,7 +85,7 @@ export const CATEGORY_CIRCLES: CategoryCircleConfig[] = [
     slug: 'bags',
     label: 'Bags',
     subtitle: 'Leather Atelier',
-    image: '/assets/aistudio/image_965e6cba.png',
+    image: '/assets/bags/knot-handle-navy-bag.jpg',
     route: { page: 'bags' },
   },
   {

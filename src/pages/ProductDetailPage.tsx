@@ -177,7 +177,9 @@ export function ProductDetailPage({
         <div className="lg:col-span-6 space-y-4">
           <div
             className={`aspect-[5/4] border border-[#130D0A]/10 overflow-hidden ${
-              product.category_slug === 'perfumes' ? 'bg-[#F6F5F1]' : 'bg-[#130D0A]'
+              product.category_slug === 'perfumes' || product.category_slug === 'bags'
+                ? 'bg-[#F6F5F1]'
+                : 'bg-[#130D0A]'
             }`}
           >
             {showVideo && parsedVideo ? (
@@ -209,7 +211,7 @@ export function ProductDetailPage({
                 height={800}
                 referrerPolicy="no-referrer"
                 className={`w-full h-full ${
-                  product.category_slug === 'perfumes'
+                  product.category_slug === 'perfumes' || product.category_slug === 'bags'
                     ? 'object-contain bg-[#F6F5F1] p-2 sm:p-4'
                     : 'object-cover bg-white'
                 }`}
@@ -227,7 +229,9 @@ export function ProductDetailPage({
                     setShowVideo(false);
                   }}
                   className={`w-24 h-20 border overflow-hidden ${
-                    product.category_slug === 'perfumes' ? 'bg-[#F6F5F1]' : ''
+                    product.category_slug === 'perfumes' || product.category_slug === 'bags'
+                      ? 'bg-[#F6F5F1]'
+                      : ''
                   } ${
                     !showVideo && activeImage === img.image_url
                       ? 'border-[#4A1019] ring-1 ring-[#4A1019]'
@@ -243,7 +247,9 @@ export function ProductDetailPage({
                     height={80}
                     referrerPolicy="no-referrer"
                     className={`w-full h-full ${
-                      product.category_slug === 'perfumes' ? 'object-contain p-1' : 'object-cover'
+                      product.category_slug === 'perfumes' || product.category_slug === 'bags'
+                        ? 'object-contain p-1'
+                        : 'object-cover'
                     }`}
                   />
                 </button>

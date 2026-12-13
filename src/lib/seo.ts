@@ -66,7 +66,7 @@ export function buildSeoForRoute(
     image: defaultImg,
     description:
       'Luxury perfumes, precision watches, and artisan leather handbags across Pakistan with Cash on Delivery and free nationwide shipping.',
-    priceRange: 'PKR 3,599 - PKR 32,999',
+    priceRange: 'PKR 3,599 - PKR 24,999',
     address: {
       '@type': 'PostalAddress',
       addressCountry: 'PK',
@@ -185,9 +185,9 @@ export function buildSeoForRoute(
       return {
         title: 'Designer Leather Handbags & Totes in Pakistan | House of Rashid',
         description:
-          'Shop structured satchels, cognac leather totes, bucket bags, and 3-piece handbag ensembles across Pakistan with free delivery.',
+          'Shop knotted-handle crossbody bags, espresso winged totes, taupe satchels, burgundy tassel bags, and black work totes starting PKR 3,999.',
         robots: 'index, follow, max-image-preview:large',
-        image: toAbsoluteUrl(origin, '/assets/images/showcase-bag-banner.jpg'),
+        image: toAbsoluteUrl(origin, '/assets/bags/knot-handle-navy-bag.jpg'),
         type: 'website',
         jsonLd: {
           '@context': 'https://schema.org',

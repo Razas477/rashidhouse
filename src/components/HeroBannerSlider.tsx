@@ -303,7 +303,11 @@ export function HeroBannerSlider({ products, navigate }: HeroBannerSliderProps) 
                 decoding={idx === 0 ? 'sync' : 'async'}
                 fetchPriority={idx === 0 ? 'high' : 'low'}
                 referrerPolicy="no-referrer"
-                className="w-full h-full object-cover object-center sm:object-[68%_center]"
+                className={`w-full h-full object-cover ${
+                  slide.categorySlug === 'bags'
+                    ? 'object-[50%_20%] sm:object-[65%_22%]'
+                    : 'object-center sm:object-[68%_center]'
+                }`}
               />
             </div>
           );

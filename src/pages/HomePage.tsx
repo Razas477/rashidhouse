@@ -217,7 +217,7 @@ export function HomePage({
                 }`}
               >
                 <img
-                  src="/assets/images/showcase-bag-banner.jpg"
+                  src="/assets/bags/knot-handle-navy-bag.jpg"
                   alt="Elegant Bags"
                   loading="lazy"
                   decoding="async"

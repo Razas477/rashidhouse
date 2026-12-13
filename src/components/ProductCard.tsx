@@ -34,6 +34,8 @@ export function ProductCard({
   const productHref = routeToPath(productRoute);
   const displayName = product.name.replace(' (Sample)', '');
   const isPerfume = product.category_slug === 'perfumes';
+  const isBag = product.category_slug === 'bags';
+  const useContainFraming = isPerfume || isBag;
   const primaryImage = product.primary_image || product.images?.[0]?.image_url || '';
   const secondaryImage =
     product.images?.find((img) => img.image_url && img.image_url !== primaryImage)?.image_url || '';
@@ -50,7 +52,7 @@ export function ProductCard({
     >
       <div
         className={`group/media relative aspect-square sm:aspect-[4/3] ${
-          isPerfume ? 'bg-[#F6F5F1]' : 'bg-[#F4ECE0]'
+          useContainFraming ? 'bg-[#F6F5F1]' : 'bg-[#F4ECE0]'
         } overflow-hidden`}
       >
         <a
@@ -72,7 +74,7 @@ export function ProductCard({
                 referrerPolicy="no-referrer"
                 onError={() => setFailedPrimarySrc(primaryImage)}
                 className={`w-full h-full ${
-                  isPerfume ? 'object-contain bg-[#F6F5F1] p-1 sm:p-1.5' : 'object-cover'
+                  useContainFraming ? 'object-contain bg-[#F6F5F1] p-1 sm:p-1.5' : 'object-cover'
                 } transition-all duration-300 ${
                   hasHoverSwap
                     ? 'group-hover/media:opacity-0 group-focus-within/media:opacity-0'
@@ -83,7 +85,7 @@ export function ProductCard({
                 <img
                   key={`${product.id}-${secondaryImage}`}
                   src={secondaryImage}
-                  alt={`${displayName} box presentation`}
+                  alt={isPerfume ? `${displayName} box presentation` : `${displayName} alternate view`}
                   width={800}
                   height={600}
                   loading="lazy"
@@ -91,7 +93,7 @@ export function ProductCard({
                   referrerPolicy="no-referrer"
                   onError={() => setFailedSecondarySrc(secondaryImage)}
                   className={`absolute inset-0 w-full h-full ${
-                    isPerfume ? 'object-contain bg-[#F6F5F1] p-1 sm:p-1.5' : 'object-cover'
+                    useContainFraming ? 'object-contain bg-[#F6F5F1] p-1 sm:p-1.5' : 'object-cover'
                   } opacity-0 transition-all duration-300 group-hover/media:opacity-100 group-hover/media:scale-[1.02] group-focus-within/media:opacity-100`}
                 />
               )}

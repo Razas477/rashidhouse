@@ -91,6 +91,10 @@ const REMOVED_SAMPLE_SLUGS = new Set([
   'sveston-pulsate-obsidian-steel',
   'ebony-gold-ceramic-watch',
   'matte-noir-arabic-watch',
+  'ivory-structured-satchel',
+  'cognac-atelier-tote-set',
+  'noir-trio-handbag-set',
+  'espresso-pleated-bucket-bag',
 ]);
 
 const UPDATED_PERFUME_IMAGES: Record<string, string[]> = {
@@ -334,6 +338,9 @@ export async function fetchStorefrontFromFirestore(): Promise<{
           OUTDATED_PERFUME_MARKERS.some((m) => bannerImg.includes(m))
         ) {
           bannerImg = '/assets/perfumes/sharp-horizon-set.jpg';
+        }
+        if (catSlug === 'bags' && bannerImg.includes('showcase-bag-banner')) {
+          bannerImg = '/assets/bags/knot-handle-navy-bag.jpg';
         }
         return {
           id: Number(data.numericId) || 1,
@@ -1272,8 +1279,8 @@ export async function seedCatalogToFirestore(payload: {
             id: 3,
             name: 'Bags',
             slug: 'bags',
-            description: 'Structured calfskin handbags, totes, and evening clutches.',
-            banner_image: '/assets/images/showcase-bag-banner.jpg',
+            description: 'Structured leather totes, knotted-handle crossbody bags, and tasseled satchels.',
+            banner_image: '/assets/bags/knot-handle-navy-bag.jpg',
             display_order: 3,
           },
         ];

@@ -150,43 +150,53 @@
     </image:image>
   </url>
   <url>
-    <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/ivory-structured-satchel</loc>
-    <lastmod>2026-12-11</lastmod>
+    <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/knot-handle-gold-chain-bag</loc>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
-      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/aistudio/image_965e6cba.png</image:loc>
-      <image:title>Ivory Structured Satchel</image:title>
+      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/bags/knot-handle-navy-bag.jpg</image:loc>
+      <image:title>Knot-Handle Gold Chain Bag</image:title>
     </image:image>
   </url>
   <url>
-    <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/cognac-atelier-tote-set</loc>
-    <lastmod>2026-12-11</lastmod>
+    <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/espresso-winged-pebble-tote</loc>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
-      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/aistudio/image_445a9ec5.png</image:loc>
-      <image:title>Cognac Atelier Tote &amp; Pouch Set</image:title>
+      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/bags/espresso-winged-tote-bag.jpg</image:loc>
+      <image:title>Espresso Winged Pebble Tote</image:title>
     </image:image>
   </url>
   <url>
-    <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/noir-trio-handbag-set</loc>
-    <lastmod>2026-12-11</lastmod>
+    <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/taupe-twin-bar-satchel</loc>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
-      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/aistudio/image_2c6e1fe5.png</image:loc>
-      <image:title>Noir Trio Leather Handbag Set</image:title>
+      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/bags/taupe-satchel-bag.jpg</image:loc>
+      <image:title>Taupe Twin-Bar Structured Satchel</image:title>
     </image:image>
   </url>
   <url>
-    <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/espresso-pleated-bucket-bag</loc>
-    <lastmod>2026-12-11</lastmod>
+    <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/burgundy-tassel-belted-tote</loc>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
-      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/aistudio/image_506c7f77.png</image:loc>
-      <image:title>Espresso Pleated Bucket Bag</image:title>
+      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/bags/burgundy-tassel-bag.jpg</image:loc>
+      <image:title>Burgundy Tassel Belted Tote</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/noir-classic-zip-tote</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/bags/noir-zip-tote-bag.jpg</image:loc>
+      <image:title>Noir Classic Top-Zip Leather Tote</image:title>
     </image:image>
   </url>
   <url>

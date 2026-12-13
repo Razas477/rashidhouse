@@ -1445,7 +1445,7 @@ function injectServerSeo(template: string, rawPath: string, origin: string): str
     url: origin,
     image: defaultImg,
     description,
-    priceRange: 'PKR 3,599 - PKR 32,999',
+    priceRange: 'PKR 3,599 - PKR 24,999',
     address: { '@type': 'PostalAddress', addressCountry: 'PK' },
   };
 
@@ -1475,8 +1475,8 @@ function injectServerSeo(template: string, rawPath: string, origin: string): str
   } else if (normalizedPath === '/bags') {
     title = 'Designer Leather Handbags & Totes in Pakistan | House of Rashid';
     description =
-      'Shop structured satchels, cognac leather totes, bucket bags, and 3-piece handbag ensembles across Pakistan with free delivery.';
-    image = toAbsoluteAsset(origin, '/assets/images/showcase-bag-banner.jpg');
+      'Shop knotted-handle crossbody bags, espresso winged totes, taupe satchels, burgundy tassel bags, and black work totes starting PKR 3,999.';
+    image = toAbsoluteAsset(origin, '/assets/bags/knot-handle-navy-bag.jpg');
     jsonLd = {
       '@context': 'https://schema.org',
       '@type': 'CollectionPage',

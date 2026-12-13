@@ -41,7 +41,7 @@ const CATEGORY_META: Record<
   bags: {
     title: 'Bags Collection',
     subtitle: 'Carry Your Elegance — Handbags, Totes & Shoulder Bags',
-    banner: '/assets/images/showcase-bag-banner.jpg',
+    banner: '/assets/bags/knot-handle-navy-bag.jpg',
     subCollections: ['All', 'Handbags', 'Tote Bags', 'Shoulder Bags'],
   },
   decor: {
@@ -341,7 +341,7 @@ export function CollectionPage({
               <p className="text-xs font-semibold uppercase tracking-wider text-[#130D0A]/70">
                 Color
               </p>
-              {['', 'Black', 'Cognac', 'Cream', 'Espresso'].map((c) => (
+              {['', 'Navy', 'Espresso', 'Taupe', 'Burgundy', 'Black'].map((c) => (
                 <label key={c || 'all'} className="flex items-center gap-2 text-sm cursor-pointer">
                   <input
                     type="radio"
