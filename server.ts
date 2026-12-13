@@ -1445,7 +1445,7 @@ function injectServerSeo(template: string, rawPath: string, origin: string): str
     url: origin,
     image: defaultImg,
     description,
-    priceRange: 'PKR 4,499 - PKR 32,999',
+    priceRange: 'PKR 3,599 - PKR 32,999',
     address: { '@type': 'PostalAddress', addressCountry: 'PK' },
   };
 

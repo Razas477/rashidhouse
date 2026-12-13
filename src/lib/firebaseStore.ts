@@ -100,7 +100,7 @@ const UPDATED_PERFUME_IMAGES: Record<string, string[]> = {
     '/assets/perfumes/deep-ember-set.jpg',
   ],
   'sharp-horizon': [
-    '/assets/perfumes/sharp-horizon-bottle.jpg',
+    '/assets/perfumes/sharp-horizon-bottle-zoom.jpg',
     '/assets/perfumes/sharp-horizon-box.jpg',
     '/assets/perfumes/sharp-horizon-set.jpg',
   ],
@@ -133,6 +133,7 @@ const OUTDATED_PERFUME_MARKERS = [
   'Modify_box_logo_and_bottle_ff9d2069',
   'image_4db1c896',
   'Apply_sticker_and_change_background_14f14cd5',
+  'sharp-horizon-bottle.jpg',
 ];
 
 const PRIOR_PRIMARY_PERFUME_IMAGES = new Set([
@@ -146,6 +147,7 @@ const PRIOR_PRIMARY_PERFUME_IMAGES = new Set([
   '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.02_PM_ec6d673c.jpeg',
   '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.01_PM__1__9221c67c.jpeg',
   '/assets/aistudio/WhatsApp_Image_2026-12-10_at_8.30.00_PM_452e6cc2.jpeg',
+  '/assets/perfumes/sharp-horizon-bottle.jpg',
 ]);
 
 const LEGACY_CATALOG_PRICE_UPGRADES: Record<
@@ -159,11 +161,11 @@ const LEGACY_CATALOG_PRICE_UPGRADES: Record<
     discount_percent: number;
   }
 > = {
-  'deep-ember': { legacyPrices: [19999], capAbove20k: false, price: 5499, old_price: 6874, discount_percent: 20 },
-  'sharp-horizon': { legacyPrices: [18999], capAbove20k: false, price: 5999, old_price: 7499, discount_percent: 20 },
-  roseveil: { legacyPrices: [17999], capAbove20k: false, price: 4999, old_price: 6023, discount_percent: 17 },
-  'prism-dew': { legacyPrices: [16999], capAbove20k: false, price: 4499, old_price: 5293, discount_percent: 15 },
-  'royal-ridge': { legacyPrices: [19499], capAbove20k: false, price: 5199, old_price: 6264, discount_percent: 17 },
+  'deep-ember': { legacyPrices: [19999, 5499], capAbove20k: false, price: 4399, old_price: 5499, discount_percent: 20 },
+  'sharp-horizon': { legacyPrices: [18999, 5999], capAbove20k: false, price: 4799, old_price: 5999, discount_percent: 20 },
+  roseveil: { legacyPrices: [17999, 4999], capAbove20k: false, price: 3999, old_price: 4999, discount_percent: 20 },
+  'prism-dew': { legacyPrices: [16999, 4499], capAbove20k: false, price: 3599, old_price: 4499, discount_percent: 20 },
+  'royal-ridge': { legacyPrices: [19499, 5199], capAbove20k: false, price: 4159, old_price: 5199, discount_percent: 20 },
   'azure-integrated-steel-watch': { legacyPrices: [14999], legacyDiscount: 19, capAbove20k: true, price: 14999, old_price: 17650, discount_percent: 15 },
   'rolex-datejust-champagne-diamond-two-tone': { legacyPrices: [17999, 18999], capAbove20k: true, price: 8500, old_price: 10000, discount_percent: 15 },
   'rolex-day-date-silver-roman-two-tone': { legacyPrices: [18499, 18999], capAbove20k: true, price: 7200, old_price: 8000, discount_percent: 10 },

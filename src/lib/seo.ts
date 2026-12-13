@@ -66,7 +66,7 @@ export function buildSeoForRoute(
     image: defaultImg,
     description:
       'Luxury perfumes, precision watches, and artisan leather handbags across Pakistan with Cash on Delivery and free nationwide shipping.',
-    priceRange: 'PKR 4,499 - PKR 32,999',
+    priceRange: 'PKR 3,599 - PKR 32,999',
     address: {
       '@type': 'PostalAddress',
       addressCountry: 'PK',
