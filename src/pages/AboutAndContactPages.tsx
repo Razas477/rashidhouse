@@ -5,6 +5,7 @@ import type { AppRoute } from '../types';
 import { apiFetch } from '../lib/api';
 import { handleLinkClick, routeToPath } from '../lib/routing';
 import { submitContactToFirestore } from '../lib/firebaseStore';
+import { buildWhatsAppOrderUrl, formatWhatsAppDisplay } from '../lib/whatsapp';
 
 export function AboutPage({ navigate }: { navigate: (route: AppRoute) => void }) {
   return (
@@ -161,7 +162,17 @@ export function ContactPage({
               <MessageCircle className="w-4 h-4 text-[#4A1019] mt-0.5 shrink-0" />
               <div>
                 <p className="text-xs uppercase tracking-wider text-[#130D0A]/55">WhatsApp</p>
-                <p className="font-medium">{settings.contact_whatsapp}</p>
+                <a
+                  href={buildWhatsAppOrderUrl(
+                    settings.contact_whatsapp,
+                    'Assalam-o-Alaikum House of Rashid, I have an inquiry.'
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-[#4A1019] hover:underline tabular-nums"
+                >
+                  {formatWhatsAppDisplay(settings.contact_whatsapp)}
+                </a>
               </div>
             </div>
             <div className="flex items-start gap-3">

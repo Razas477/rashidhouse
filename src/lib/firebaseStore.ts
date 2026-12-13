@@ -1279,7 +1279,7 @@ export async function seedCatalogToFirestore(payload: {
       240
     ),
     contact_phone: clampStr(payload.settings.contact_phone || '+92 300 4105863', 60),
-    contact_whatsapp: clampStr(payload.settings.contact_whatsapp || '0300 4105863', 60),
+    contact_whatsapp: clampStr(payload.settings.contact_whatsapp || '+92 300 4105863', 60),
     contact_email: clampStr(
       payload.settings.contact_email || 'concierge@houseofrashid.shop',
       160

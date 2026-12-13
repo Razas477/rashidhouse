@@ -24,6 +24,7 @@ import { applyClientSeo } from './lib/seo';
 import { Navbar } from './components/Navbar';
 import { CartDrawer } from './components/CartDrawer';
 import { Footer } from './components/Footer';
+import { WhatsAppHelpButton } from './components/WhatsAppHelpButton';
 import { HomePage } from './pages/HomePage';
 
 const CollectionPage = lazy(() =>
@@ -474,7 +475,7 @@ export default function App() {
       />
 
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 bg-[#130D0A] text-[#F7F0E6] border border-[#C49A59]/50 px-5 py-3 text-xs tracking-wider uppercase shadow-lg">
+        <div className="fixed bottom-20 sm:bottom-22 right-4 sm:right-6 z-50 bg-[#130D0A] text-[#F7F0E6] border border-[#C49A59]/50 px-5 py-3 text-xs tracking-wider uppercase shadow-lg">
           {toast}
         </div>
       )}
@@ -606,6 +607,20 @@ export default function App() {
         onRemove={handleRemoveCart}
         navigate={navigate}
       />
+
+      {!cartOpen && route.page !== 'admin' && (
+        <WhatsAppHelpButton
+          contactWhatsapp={settings.contact_whatsapp}
+          productContext={
+            route.page === 'product'
+              ? (() => {
+                  const active = allProducts.find((p) => p.slug === route.slug);
+                  return active ? { name: active.name, sku: active.sku } : null;
+                })()
+              : null
+          }
+        />
+      )}
     </div>
   );
 }

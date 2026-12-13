@@ -570,7 +570,7 @@ export function initDatabase() {
       ['hero_headline', 'Discover the Art of Fragrance'],
       ['hero_subtitle', 'Premium Perfumes. Timeless Elegance.'],
       ['contact_phone', '+92 300 4105863'],
-      ['contact_whatsapp', '0300 4105863'],
+      ['contact_whatsapp', '+92 300 4105863'],
       ['contact_email', 'concierge@houseofrashid.example'],
       ['contact_address', 'Flagship Boutique Address (Editable in Admin Panel)'],
       ['social_instagram', 'https://instagram.com'],
@@ -586,7 +586,7 @@ export function initDatabase() {
     }
   } else {
     db.prepare("UPDATE website_settings SET setting_value = '+92 300 4105863' WHERE setting_key = 'contact_phone' AND setting_value = 'Set store phone in Admin Settings'").run();
-    db.prepare("UPDATE website_settings SET setting_value = '0300 4105863' WHERE setting_key = 'contact_whatsapp' AND setting_value = 'Set WhatsApp number in Admin Settings'").run();
+    db.prepare("UPDATE website_settings SET setting_value = '+92 300 4105863' WHERE setting_key = 'contact_whatsapp' AND setting_value IN ('Set WhatsApp number in Admin Settings', '0300 4105863')").run();
     db.prepare("INSERT OR IGNORE INTO website_settings (setting_key, setting_value) VALUES ('hero_video_url', '')").run();
     db.prepare("INSERT OR IGNORE INTO website_settings (setting_key, setting_value) VALUES ('campaign_video_url', '/assets/aistudio/1796802781306369_9e705fe4.mp4')").run();
     db.prepare("UPDATE website_settings SET setting_value = '/assets/aistudio/1796802781306369_9e705fe4.mp4' WHERE setting_key = 'campaign_video_url' AND (setting_value IS NULL OR setting_value = '')").run();

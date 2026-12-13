@@ -1,5 +1,5 @@
 const DEFAULT_WHATSAPP_DIGITS = '923004105863';
-export const DEFAULT_WHATSAPP_DISPLAY = '0300 4105863';
+export const DEFAULT_WHATSAPP_DISPLAY = '+92 300 4105863';
 
 export function normalizeWhatsAppDigits(raw?: string): string {
   const digits = (raw || '').replace(/\D/g, '');
@@ -21,7 +21,7 @@ export function normalizeWhatsAppDigits(raw?: string): string {
 export function formatWhatsAppDisplay(raw?: string): string {
   const digits = normalizeWhatsAppDigits(raw);
   if (digits.startsWith('92') && digits.length === 12) {
-    return `0${digits.slice(2, 5)} ${digits.slice(5)}`;
+    return `+92 ${digits.slice(2, 5)} ${digits.slice(5)}`;
   }
   return raw?.trim() || DEFAULT_WHATSAPP_DISPLAY;
 }

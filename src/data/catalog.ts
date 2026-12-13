@@ -6,7 +6,7 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   hero_headline: 'Discover the Art of Fragrance',
   hero_subtitle: 'Premium Perfumes. Timeless Elegance.',
   contact_phone: '+92 300 4105863',
-  contact_whatsapp: '0300 4105863',
+  contact_whatsapp: '+92 300 4105863',
   contact_email: 'concierge@houseofrashid.example',
   contact_address: 'Flagship Boutique Address (Editable in Admin Panel)',
   social_instagram: 'https://instagram.com',
