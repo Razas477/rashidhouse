@@ -325,7 +325,16 @@ export default function App() {
       setAuthReady(true);
       if (fbUser && fbUser.emailVerified) {
         const [profile, adminStatus] = await Promise.all([
-          ensureUserPrivateProfile(fbUser),
+          ensureUserPrivateProfile(fbUser).catch(() => ({
+            id: 1,
+            uid: fbUser.uid,
+            full_name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Patron',
+            email: fbUser.email || '',
+            phone: '',
+            address: '',
+            city: '',
+            province: 'Punjab',
+          })),
           checkIsFirebaseAdmin(fbUser).catch(() => false),
         ]);
         setUser(profile);

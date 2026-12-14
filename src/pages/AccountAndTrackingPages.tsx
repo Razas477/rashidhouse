@@ -36,9 +36,31 @@ export function AuthPages({ mode, onAuthSuccess, navigate }: AuthPagesProps) {
     setGoogleLoading(true);
     try {
       const fbUser = await signInWithGoogle();
-      const profile = await ensureUserPrivateProfile(fbUser);
-      onAuthSuccess(profile, '');
-      navigate({ page: 'account' });
+      try {
+        const profile = await ensureUserPrivateProfile(fbUser);
+        onAuthSuccess(profile, '');
+        navigate({ page: 'account' });
+      } catch (fsErr) {
+        const rawMsg = fsErr instanceof Error ? fsErr.message : '';
+        if (rawMsg.includes('client is offline')) {
+          onAuthSuccess(
+            {
+              id: 1,
+              uid: fbUser.uid,
+              full_name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Patron',
+              email: fbUser.email || '',
+              phone: '',
+              address: '',
+              city: '',
+              province: 'Punjab',
+            },
+            ''
+          );
+          navigate({ page: 'account' });
+        } else {
+          throw fsErr;
+        }
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Google sign-in failed.');
     } finally {
@@ -338,7 +360,16 @@ export function AccountPage({
             type="button"
             onClick={async () => {
               const fbUser = await signInWithGoogle();
-              const profile = await ensureUserPrivateProfile(fbUser);
+              const profile = await ensureUserPrivateProfile(fbUser).catch(() => ({
+                id: 1,
+                uid: fbUser.uid,
+                full_name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Patron',
+                email: fbUser.email || '',
+                phone: '',
+                address: '',
+                city: '',
+                province: 'Punjab',
+              }));
               onUserUpdated(profile);
             }}
             className="px-6 py-3 bg-[#C49A59] text-[#130D0A] text-xs font-semibold uppercase tracking-wider hover:bg-[#DFBA7C]"
