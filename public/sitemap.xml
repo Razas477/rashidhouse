@@ -3,19 +3,19 @@
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/perfumes</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/watches</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
@@ -33,44 +33,36 @@
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/about</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/contact</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/track-order</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/sitemap</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/deep-ember</loc>
-    <lastmod>2026-12-12</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
       <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/perfumes/deep-ember-bottle.jpg</image:loc>
       <image:title>Deep Ember</image:title>
-    </image:image>
-    <image:image>
-      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/perfumes/deep-ember-box.jpg</image:loc>
-      <image:title>Deep Ember Box</image:title>
-    </image:image>
-    <image:image>
-      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/perfumes/deep-ember-set.jpg</image:loc>
-      <image:title>Deep Ember Set</image:title>
     </image:image>
   </url>
   <url>
@@ -82,72 +74,40 @@
       <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/perfumes/sharp-horizon-bottle-v2.jpg</image:loc>
       <image:title>Sharp Horizon</image:title>
     </image:image>
-    <image:image>
-      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/perfumes/sharp-horizon-box-v2.jpg</image:loc>
-      <image:title>Sharp Horizon Box</image:title>
-    </image:image>
-    <image:image>
-      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/perfumes/sharp-horizon-set-v2.jpg</image:loc>
-      <image:title>Sharp Horizon Set</image:title>
-    </image:image>
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/roseveil</loc>
-    <lastmod>2026-12-12</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
       <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/perfumes/roseveil-bottle.jpg</image:loc>
       <image:title>Roseveil</image:title>
     </image:image>
-    <image:image>
-      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/perfumes/roseveil-box.jpg</image:loc>
-      <image:title>Roseveil Box</image:title>
-    </image:image>
-    <image:image>
-      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/perfumes/roseveil-set.jpg</image:loc>
-      <image:title>Roseveil Set</image:title>
-    </image:image>
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/prism-dew</loc>
-    <lastmod>2026-12-12</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
       <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/perfumes/prism-dew-bottle.jpg</image:loc>
       <image:title>Prism Dew</image:title>
     </image:image>
-    <image:image>
-      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/perfumes/prism-dew-box.jpg</image:loc>
-      <image:title>Prism Dew Box</image:title>
-    </image:image>
-    <image:image>
-      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/perfumes/prism-dew-set.jpg</image:loc>
-      <image:title>Prism Dew Set</image:title>
-    </image:image>
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/royal-ridge</loc>
-    <lastmod>2026-12-12</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
       <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/perfumes/royal-ridge-bottle.jpg</image:loc>
       <image:title>Royal Ridge</image:title>
     </image:image>
-    <image:image>
-      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/perfumes/royal-ridge-box.jpg</image:loc>
-      <image:title>Royal Ridge Box</image:title>
-    </image:image>
-    <image:image>
-      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/perfumes/royal-ridge-set.jpg</image:loc>
-      <image:title>Royal Ridge Set</image:title>
-    </image:image>
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/azure-integrated-steel-watch</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
@@ -207,7 +167,7 @@
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/rolex-datejust-champagne-diamond-two-tone</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
@@ -217,7 +177,7 @@
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/rolex-day-date-silver-roman-two-tone</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
@@ -227,7 +187,7 @@
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/fitron-ceramic-square-black-gold</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
@@ -237,7 +197,7 @@
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/rado-quartz-oval-gold-honeycomb</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
@@ -247,7 +207,7 @@
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/rado-quartz-white-wave-crystal-two-tone</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
@@ -257,7 +217,7 @@
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/universe-point-navy-silicone-edition</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
@@ -267,7 +227,7 @@
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/rolex-day-date-blue-baton-two-tone</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
@@ -277,7 +237,7 @@
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/rolex-datejust-royal-blue-diamond-two-tone</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
@@ -287,7 +247,7 @@
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/rolex-day-date-black-diamond-steel</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
@@ -297,7 +257,7 @@
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/rolex-day-date-classic-all-gold</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
@@ -307,7 +267,7 @@
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/rolex-datejust-cream-tapestry-steel</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
@@ -317,7 +277,7 @@
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/lookworld-quartz-gold-mosaic-tank</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
@@ -327,7 +287,7 @@
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/universe-point-champagne-tan-strap</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
@@ -337,7 +297,7 @@
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/victoria-royal-dual-crystal-two-tone</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
@@ -347,7 +307,7 @@
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/golden-mesh-mother-of-pearl-ladies</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
@@ -357,7 +317,7 @@
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/rolex-champagne-diamond-bezel-two-tone</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
@@ -367,7 +327,7 @@
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/rado-quartz-full-pave-ruby-two-tone</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
@@ -377,7 +337,7 @@
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/rolex-datejust-emerald-green-two-tone</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
@@ -387,12 +347,52 @@
   </url>
   <url>
     <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/rolex-day-date-gold-honeycomb-baguette</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
       <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/aistudio/Create_different_product_showcas__cf4616c3_3e6abf9f.jpg</image:loc>
       <image:title>Rolex Day-Date Gold Honeycomb Baguette-Bezel</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/house-of-rashid-signature-brass-board</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/decor/rashid-board.jpg</image:loc>
+      <image:title>House of Rashid Signature Brass Board</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/hammered-brass-travertine-vanity-tray</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/decor/brass-tray.jpg</image:loc>
+      <image:title>Hammered Brass &amp; Travertine Vanity Tray</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/emerald-marble-gold-bakhoor-burner</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/decor/marble-burner.jpg</image:loc>
+      <image:title>Emerald Marble &amp; Gold Bakhoor Burner</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/product/walnut-brushed-brass-architectural-plaque</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://ais-dev-r54eulqjq5af5n67jb5tqe-380120836201.asia-east1.run.app/assets/decor/wall-plaque.jpg</image:loc>
+      <image:title>Walnut &amp; Brushed Brass Architectural Plaque</image:title>
     </image:image>
   </url>
   <url>

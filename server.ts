@@ -29,7 +29,7 @@ const uploadsDir = path.resolve('public', 'uploads');
 fs.mkdirSync(uploadsDir, { recursive: true });
 app.use('/uploads', express.static(uploadsDir, { maxAge: '7d', etag: true }));
 
-const FIREBASE_PROJECT_ID = 'gen-lang-client-0002541605';
+const FIREBASE_PROJECT_ID = 'house-of-rashid';
 const PRIMARY_FIREBASE_ADMIN_EMAIL = 'argamers3341@gmail.com';
 let cachedGoogleCerts: { certs: Record<string, string>; expiresAt: number } | null = null;
 

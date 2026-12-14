@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowUp,
   Check,
+  ExternalLink,
   Film,
   ImagePlus,
   LogOut,
@@ -16,6 +17,7 @@ import {
   Star,
   Tag,
   Trash2,
+  Truck,
   Upload,
   X,
 } from 'lucide-react';
@@ -35,6 +37,7 @@ import {
 } from '../lib/media';
 import { signInWithGoogle, signOutFirebase } from '../firebase';
 import {
+  bookTcsShipmentInFirebase,
   checkIsFirebaseAdmin,
   deleteProductInFirestore,
   deleteReviewInFirestore,
@@ -177,6 +180,8 @@ export function AdminDashboardPage({
   const [quickPriceVal, setQuickPriceVal] = useState('');
   const [quickOldPriceVal, setQuickOldPriceVal] = useState('');
   const [savingPriceKey, setSavingPriceKey] = useState<string | null>(null);
+  const [bookingOrderKey, setBookingOrderKey] = useState<string | null>(null);
+  const [tcsErrors, setTcsErrors] = useState<Record<string, string>>({});
   const productFormRef = useRef<HTMLFormElement | null>(null);
 
   async function loadFirestoreOverview() {
@@ -1058,6 +1063,64 @@ export function AdminDashboardPage({
       });
     }
     await loadOverview();
+  }
+
+  async function handleSendToTcs(o: Order) {
+    const orderKey = o.docId || String(o.id);
+    if (o.tcs_tracking_number) return;
+
+    setTcsErrors((prev) => {
+      const next = { ...prev };
+      delete next[orderKey];
+      return next;
+    });
+    setNotice('');
+
+    if (!isFirebaseAdmin || !o.docId) {
+      setTcsErrors((prev) => ({
+        ...prev,
+        [orderKey]:
+          'Sign in with Google (Firebase Admin) to dispatch Firestore orders through the TCS Cloud Function.',
+      }));
+      return;
+    }
+
+    setBookingOrderKey(orderKey);
+    try {
+      const res = await bookTcsShipmentInFirebase(o.docId);
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              orders: prev.orders.map((item) =>
+                (item.docId || String(item.id)) === orderKey
+                  ? {
+                      ...item,
+                      tcs_tracking_number: res.trackingNumber,
+                      tcs_booking_status: res.bookingStatus || 'Booked',
+                      tcs_destination_city: res.destinationCity,
+                      tcs_courier: 'TCS COD',
+                      tcs_booking_message: res.message,
+                      tcs_last_error: null,
+                      order_status: res.orderStatus || item.order_status,
+                    }
+                  : item
+              ),
+            }
+          : prev
+      );
+      setNotice(
+        `TCS booking confirmed for ${o.order_number} — CN #${res.trackingNumber}.`
+      );
+      await loadOverview(true);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'TCS shipment booking failed. Please try again.';
+      setTcsErrors((prev) => ({ ...prev, [orderKey]: msg }));
+      await loadOverview(true).catch(() => {});
+    } finally {
+      setBookingOrderKey(null);
+    }
   }
 
   async function saveSettings(e: FormEvent) {
@@ -2110,48 +2173,133 @@ export function AdminDashboardPage({
 
       {tab === 'orders' && (
         <div className="bg-white border border-[#130D0A]/10 p-6 space-y-4">
-          <h2 className="font-serif text-xl font-semibold">Order Management</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-serif text-xl font-semibold">Order Management</h2>
+            <p className="text-xs text-[#130D0A]/60">
+              Dispatch COD parcels directly to TCS Courier and monitor CN tracking status.
+            </p>
+          </div>
           <div className="space-y-4">
-            {data.orders.map((o) => (
-              <div key={o.docId || o.id} className="border border-[#130D0A]/10 p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="font-semibold tabular-nums">{o.order_number} — {o.full_name}</p>
-                    <p className="text-xs text-[#130D0A]/65">
-                      {o.phone} · {o.address}, {o.city}, {o.province} · {o.payment_method}
-                    </p>
+            {data.orders.map((o) => {
+              const orderKey = o.docId || String(o.id);
+              const isBookingThis = bookingOrderKey === orderKey;
+              const isAlreadyBooked = Boolean(o.tcs_tracking_number);
+              const displayError =
+                tcsErrors[orderKey] || (!isAlreadyBooked ? o.tcs_last_error : null);
+              const totalPieces =
+                o.items?.reduce((sum, item) => sum + (Number(item.quantity) || 1), 0) || 1;
+              const codAmount =
+                o.payment_status === 'Paid' ? 0 : Math.round(Number(o.total_amount) || 0);
+
+              return (
+                <div key={orderKey} className="border border-[#130D0A]/10 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-semibold tabular-nums">
+                          {o.order_number} — {o.full_name}
+                        </p>
+                        {isAlreadyBooked ? (
+                          <span className="px-2 py-0.5 bg-emerald-900/10 border border-emerald-800/25 text-emerald-900 text-[11px] font-semibold uppercase tracking-wider">
+                            TCS {o.tcs_booking_status || 'Booked'} · CN {o.tcs_tracking_number}
+                          </span>
+                        ) : o.tcs_booking_status === 'Booking' ? (
+                          <span className="px-2 py-0.5 bg-amber-500/15 border border-amber-700/25 text-amber-900 text-[11px] font-semibold uppercase tracking-wider">
+                            Booking in Progress
+                          </span>
+                        ) : o.tcs_booking_status === 'Failed' ? (
+                          <span className="px-2 py-0.5 bg-red-50 border border-red-200 text-red-800 text-[11px] font-semibold uppercase tracking-wider">
+                            TCS Failed
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="text-xs text-[#130D0A]/65">
+                        {o.phone} · {o.address}, {o.city}, {o.province} · {o.payment_method} ·{' '}
+                        <span className="tabular-nums font-medium text-[#130D0A]">
+                          COD {formatPKR(codAmount)}
+                        </span>{' '}
+                        · {totalPieces} {totalPieces === 1 ? 'pc' : 'pcs'}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        value={o.order_status}
+                        onChange={(e) => updateOrder(o, e.target.value, o.payment_status)}
+                        className="border px-2.5 py-1.5 text-xs bg-white"
+                      >
+                        {['Order Placed', 'Processing', 'Shipped', 'Out for Delivery', 'Delivered', 'Cancelled'].map((s) => (
+                          <option key={s} value={s}>{s}</option>
+                        ))}
+                      </select>
+                      <select
+                        value={o.payment_status}
+                        onChange={(e) => updateOrder(o, o.order_status, e.target.value)}
+                        className="border px-2.5 py-1.5 text-xs bg-white"
+                      >
+                        {['Pending', 'Awaiting Verification', 'Paid', 'Refunded'].map((s) => (
+                          <option key={s} value={s}>{s}</option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={
+                          isAlreadyBooked ||
+                          isBookingThis ||
+                          o.tcs_booking_status === 'Booking' ||
+                          o.order_status === 'Cancelled'
+                        }
+                        onClick={() => handleSendToTcs(o)}
+                        className={`px-3 py-1.5 text-xs font-semibold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors ${
+                          isAlreadyBooked
+                            ? 'bg-[#130D0A]/10 text-[#130D0A]/50 border border-[#130D0A]/15 cursor-not-allowed'
+                            : 'bg-[#4A1019] text-[#F7F0E6] hover:bg-[#350A11] disabled:opacity-50 disabled:cursor-not-allowed'
+                        }`}
+                      >
+                        <Truck className="w-3.5 h-3.5" />
+                        <span>
+                          {isBookingThis
+                            ? 'Sending to TCS...'
+                            : isAlreadyBooked
+                              ? 'Sent to TCS'
+                              : 'Send to TCS'}
+                        </span>
+                      </button>
+                      {o.tcs_tracking_number && (
+                        <a
+                          href={`https://www.tcsexpress.com/track/${encodeURIComponent(o.tcs_tracking_number)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-3 py-1.5 border border-[#C49A59] bg-[#FAF5EE] text-[#130D0A] text-xs font-semibold uppercase tracking-wider inline-flex items-center gap-1 hover:bg-[#C49A59]/25"
+                        >
+                          <span>Track</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setPrintOrder(o)}
+                        className="px-3 py-1.5 border text-xs inline-flex items-center gap-1 hover:bg-[#F7F0E6]"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>Invoice</span>
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <select
-                      value={o.order_status}
-                      onChange={(e) => updateOrder(o, e.target.value, o.payment_status)}
-                      className="border px-2.5 py-1.5 text-xs bg-white"
-                    >
-                      {['Order Placed', 'Processing', 'Shipped', 'Out for Delivery', 'Delivered', 'Cancelled'].map((s) => (
-                        <option key={s} value={s}>{s}</option>
-                      ))}
-                    </select>
-                    <select
-                      value={o.payment_status}
-                      onChange={(e) => updateOrder(o, o.order_status, e.target.value)}
-                      className="border px-2.5 py-1.5 text-xs bg-white"
-                    >
-                      {['Pending', 'Awaiting Verification', 'Paid', 'Refunded'].map((s) => (
-                        <option key={s} value={s}>{s}</option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => setPrintOrder(o)}
-                      className="px-3 py-1.5 border text-xs inline-flex items-center gap-1 hover:bg-[#F7F0E6]"
-                    >
-                      <Printer className="w-3.5 h-3.5" />
-                      <span>Invoice</span>
-                    </button>
-                  </div>
+
+                  {displayError && (
+                    <div className="bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-800">
+                      <strong>TCS Booking Error:</strong> {displayError}
+                    </div>
+                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
+            {data.orders.length === 0 && (
+              <p className="text-sm text-[#130D0A]/60 py-6 text-center">
+                No customer orders found yet.
+              </p>
+            )}
           </div>
         </div>
       )}

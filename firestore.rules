@@ -200,7 +200,10 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'userId', 'order_number', 'full_name', 'phone', 'phone_last4', 'email',
           'address', 'city', 'province', 'payment_method', 'payment_status',
-          'order_status', 'subtotal', 'shipping_fee', 'total_amount', 'notes', 'createdAt', 'updatedAt'
+          'order_status', 'subtotal', 'shipping_fee', 'total_amount', 'notes',
+          'tcs_tracking_number', 'tcs_booking_status', 'tcs_booked_at',
+          'tcs_destination_city', 'tcs_courier', 'tcs_booking_message', 'tcs_last_error',
+          'createdAt', 'updatedAt'
         ])
         && isValidId(data.userId)
         && data.order_number is string && data.order_number.size() >= 5 && data.order_number.size() <= 32 && data.order_number.matches('^[A-Z0-9\\-]+$')
@@ -218,6 +221,13 @@ service cloud.firestore {
         && data.shipping_fee is number && data.shipping_fee >= 0
         && data.total_amount is number && data.total_amount >= 0
         && (!('notes' in data) || (data.notes is string && data.notes.size() <= 400))
+        && (!('tcs_tracking_number' in data) || data.tcs_tracking_number == null || (data.tcs_tracking_number is string && data.tcs_tracking_number.size() <= 64))
+        && (!('tcs_booking_status' in data) || data.tcs_booking_status == null || data.tcs_booking_status in ['Pending', 'Booking', 'Booked', 'Failed'])
+        && (!('tcs_booked_at' in data) || data.tcs_booked_at == null || data.tcs_booked_at is timestamp)
+        && (!('tcs_destination_city' in data) || data.tcs_destination_city == null || (data.tcs_destination_city is string && data.tcs_destination_city.size() <= 80))
+        && (!('tcs_courier' in data) || data.tcs_courier == null || (data.tcs_courier is string && data.tcs_courier.size() <= 40))
+        && (!('tcs_booking_message' in data) || data.tcs_booking_message == null || (data.tcs_booking_message is string && data.tcs_booking_message.size() <= 300))
+        && (!('tcs_last_error' in data) || data.tcs_last_error == null || (data.tcs_last_error is string && data.tcs_last_error.size() <= 300))
         && data.updatedAt == request.time;
     }
 
@@ -240,7 +250,8 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'userId', 'orderId', 'order_number', 'phone_last4', 'city', 'province',
-          'order_status', 'payment_status', 'total_amount', 'item_summary', 'createdAt', 'updatedAt'
+          'order_status', 'payment_status', 'total_amount', 'item_summary',
+          'tcs_tracking_number', 'courier_name', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.userId)
         && isValidId(data.orderId)
@@ -252,6 +263,8 @@ service cloud.firestore {
         && data.payment_status in ['Pending', 'Awaiting Verification', 'Paid', 'Refunded']
         && data.total_amount is number && data.total_amount >= 0
         && data.item_summary is string && data.item_summary.size() >= 1 && data.item_summary.size() <= 600
+        && (!('tcs_tracking_number' in data) || data.tcs_tracking_number == null || (data.tcs_tracking_number is string && data.tcs_tracking_number.size() <= 64))
+        && (!('courier_name' in data) || data.courier_name == null || (data.courier_name is string && data.courier_name.size() <= 40))
         && data.updatedAt == request.time;
     }
 
@@ -435,6 +448,10 @@ service cloud.firestore {
         && incoming().userId == request.auth.uid
         && incoming().order_status == 'Order Placed'
         && incoming().payment_status in ['Pending', 'Awaiting Verification']
+        && !incoming().keys().hasAny([
+          'tcs_tracking_number', 'tcs_booking_status', 'tcs_booked_at',
+          'tcs_destination_city', 'tcs_courier', 'tcs_booking_message', 'tcs_last_error'
+        ])
         && incoming().createdAt == request.time;
       allow update: if isVerifiedUser()
         && isValidId(orderId)
@@ -483,6 +500,7 @@ service cloud.firestore {
         && isValidOrderTracking(incoming(), trackingId)
         && incoming().userId == request.auth.uid
         && incoming().order_status == 'Order Placed'
+        && !incoming().keys().hasAny(['tcs_tracking_number', 'courier_name'])
         && incoming().createdAt == request.time
         && existsAfter(/databases/$(database)/documents/orders/$(incoming().orderId))
         && getAfter(/databases/$(database)/documents/orders/$(incoming().orderId)).data.userId == request.auth.uid;

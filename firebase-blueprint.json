@@ -219,6 +219,13 @@
         "shipping_fee": { "type": "number" },
         "total_amount": { "type": "number" },
         "notes": { "type": "string", "maxLength": 400 },
+        "tcs_tracking_number": { "type": "string", "maxLength": 64 },
+        "tcs_booking_status": { "type": "string", "enum": ["Pending", "Booking", "Booked", "Failed"], "maxLength": 24 },
+        "tcs_booked_at": { "type": "string", "format": "date-time" },
+        "tcs_destination_city": { "type": "string", "maxLength": 80 },
+        "tcs_courier": { "type": "string", "maxLength": 40 },
+        "tcs_booking_message": { "type": "string", "maxLength": 300 },
+        "tcs_last_error": { "type": "string", "maxLength": 300 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -272,6 +279,8 @@
         "payment_status": { "type": "string", "enum": ["Pending", "Awaiting Verification", "Paid", "Refunded"] },
         "total_amount": { "type": "number" },
         "item_summary": { "type": "string", "maxLength": 600 },
+        "tcs_tracking_number": { "type": "string", "maxLength": 64 },
+        "courier_name": { "type": "string", "maxLength": 40 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

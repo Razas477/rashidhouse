@@ -669,6 +669,19 @@ export function TrackOrderPage({ firestoreSeeded }: { firestoreSeeded?: boolean 
                 {formatPKR(result.order.total_amount)}
               </p>
             </div>
+            {result.order.tcs_tracking_number && (
+              <div>
+                <p className="text-xs text-[#130D0A]/60">Courier Tracking (TCS)</p>
+                <a
+                  href={`https://www.tcsexpress.com/track/${encodeURIComponent(result.order.tcs_tracking_number)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sm font-semibold text-[#4A1019] underline tabular-nums"
+                >
+                  CN #{result.order.tcs_tracking_number}
+                </a>
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">

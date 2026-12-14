@@ -15,7 +15,8 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
-import { db, handleFirestoreError, OperationType, PRIMARY_ADMIN_EMAIL } from '../firebase';
+import { httpsCallable } from 'firebase/functions';
+import { db, functions, handleFirestoreError, OperationType, PRIMARY_ADMIN_EMAIL } from '../firebase';
 import type {
   CartItem,
   CartState,
@@ -977,6 +978,13 @@ export async function fetchUserOrdersFromFirestore(uid: string): Promise<Order[]
           total_amount: Number(data.total_amount) || 0,
           notes: String(data.notes || ''),
           created_at: formatTs(data.createdAt),
+          tcs_tracking_number: data.tcs_tracking_number ? String(data.tcs_tracking_number) : null,
+          tcs_booking_status: data.tcs_booking_status ? String(data.tcs_booking_status) : null,
+          tcs_booked_at: data.tcs_booked_at ? formatTs(data.tcs_booked_at) : null,
+          tcs_destination_city: data.tcs_destination_city ? String(data.tcs_destination_city) : null,
+          tcs_courier: data.tcs_courier ? String(data.tcs_courier) : null,
+          tcs_booking_message: data.tcs_booking_message ? String(data.tcs_booking_message) : null,
+          tcs_last_error: data.tcs_last_error ? String(data.tcs_last_error) : null,
         };
       })
       .sort((a, b) => b.created_at.localeCompare(a.created_at));
@@ -1019,6 +1027,8 @@ export async function trackFirestoreOrder(
       total_amount: Number(data.total_amount) || 0,
       notes: '',
       created_at: formatTs(data.createdAt),
+      tcs_tracking_number: data.tcs_tracking_number ? String(data.tcs_tracking_number) : null,
+      tcs_courier: data.courier_name ? String(data.courier_name) : null,
     };
     const items: OrderItem[] = String(data.item_summary || '')
       .split(',')
@@ -1179,6 +1189,13 @@ export async function fetchAdminDashboardFromFirestore(): Promise<{
           notes: String(data.notes || ''),
           created_at: formatTs(data.createdAt),
           items,
+          tcs_tracking_number: data.tcs_tracking_number ? String(data.tcs_tracking_number) : null,
+          tcs_booking_status: data.tcs_booking_status ? String(data.tcs_booking_status) : null,
+          tcs_booked_at: data.tcs_booked_at ? formatTs(data.tcs_booked_at) : null,
+          tcs_destination_city: data.tcs_destination_city ? String(data.tcs_destination_city) : null,
+          tcs_courier: data.tcs_courier ? String(data.tcs_courier) : null,
+          tcs_booking_message: data.tcs_booking_message ? String(data.tcs_booking_message) : null,
+          tcs_last_error: data.tcs_last_error ? String(data.tcs_last_error) : null,
         };
       })
     );
@@ -1834,6 +1851,45 @@ export async function updateOrderStatusInFirestore(
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `orders/${orderDocId}`);
+  }
+}
+
+export interface TcsBookingResult {
+  trackingNumber: string;
+  bookingStatus: string;
+  destinationCity: string;
+  orderStatus: string;
+  message: string;
+}
+
+export async function bookTcsShipmentInFirebase(orderDocId: string): Promise<TcsBookingResult> {
+  const callable = httpsCallable<{ orderId: string }, TcsBookingResult>(
+    functions,
+    'bookTcsShipment',
+    { timeout: 30000 }
+  );
+  try {
+    const result = await callable({ orderId: orderDocId });
+    return result.data;
+  } catch (err) {
+    const raw = err as { code?: string; message?: string; details?: unknown };
+    const code = typeof raw?.code === 'string' ? raw.code : '';
+    const msg = typeof raw?.message === 'string' ? raw.message.replace(/^Firebase:\s*/i, '') : '';
+    if (code === 'functions/unauthenticated') {
+      throw new Error(msg || 'Please sign in with an authorized administrator Google account.');
+    }
+    if (code === 'functions/permission-denied') {
+      throw new Error(msg || 'Only verified administrators may book shipments with TCS.');
+    }
+    if (code === 'functions/deadline-exceeded') {
+      throw new Error(msg || 'TCS Courier API timed out. Please try again.');
+    }
+    if (code === 'functions/not-found') {
+      throw new Error(
+        msg || 'Order or Cloud Function was not found. Ensure Cloud Functions are deployed on Blaze.'
+      );
+    }
+    throw new Error(msg || 'Unable to book shipment with TCS Courier.');
   }
 }
 

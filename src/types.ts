@@ -116,6 +116,13 @@ export interface Order {
   notes: string;
   created_at: string;
   items?: OrderItem[];
+  tcs_tracking_number?: string | null;
+  tcs_booking_status?: string | null;
+  tcs_booked_at?: string | null;
+  tcs_destination_city?: string | null;
+  tcs_courier?: string | null;
+  tcs_booking_message?: string | null;
+  tcs_last_error?: string | null;
 }
 
 export interface UserProfile {
