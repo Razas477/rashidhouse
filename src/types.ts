@@ -5,6 +5,18 @@ export interface ProductImage {
   sort_order: number;
 }
 
+export interface ProductVariant {
+  id: string;
+  title: string;
+  sku?: string | null;
+  availableForSale: boolean;
+  quantityAvailable?: number | null;
+  price: number;
+  compareAtPrice: number | null;
+  selectedOptions?: Array<{ name: string; value: string }>;
+  imageUrl?: string | null;
+}
+
 export interface Product {
   id: number;
   docId?: string;
@@ -37,6 +49,12 @@ export interface Product {
   primary_image: string;
   video_url?: string;
   images: ProductImage[];
+  shopify_product_id?: string;
+  shopify_variant_id?: string;
+  shopify_handle?: string;
+  shopify_available?: boolean;
+  shopify_variants?: ProductVariant[];
+  shopify_collections?: string[];
 }
 
 export interface Category {
@@ -57,11 +75,19 @@ export interface CartItem {
   quantity: number;
   name: string;
   slug: string;
+  variant_title?: string;
   price: number;
   old_price: number | null;
   stock: number;
   category_name: string;
   image_url: string;
+  shopify_variant_id?: string;
+  shopify_line_id?: string;
+}
+
+export interface CartDiscountCode {
+  code: string;
+  applicable: boolean;
 }
 
 export interface CartState {
@@ -70,6 +96,9 @@ export interface CartState {
   shipping_fee: number;
   total: number;
   count: number;
+  shopify_cart_id?: string | null;
+  shopify_checkout_url?: string | null;
+  shopify_discount_codes?: CartDiscountCode[];
 }
 
 export interface Review {
@@ -123,6 +152,9 @@ export interface Order {
   tcs_courier?: string | null;
   tcs_booking_message?: string | null;
   tcs_last_error?: string | null;
+  shopify_order_id?: string | null;
+  shopify_fulfillment_status?: string | null;
+  shopify_tracking_url?: string | null;
 }
 
 export interface UserProfile {

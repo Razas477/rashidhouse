@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
 import { ArrowLeft, ChevronRight, Film, Heart, MessageCircle, Minus, Plus, ShieldCheck, Star, Truck, RefreshCw } from 'lucide-react';
-import type { AppRoute, Product, Review } from '../types';
+import type { AppRoute, CartState, Product, ProductVariant, Review } from '../types';
 import { apiFetch, formatPKR } from '../lib/api';
 import { handleLinkClick, routeToPath } from '../lib/routing';
 import { parseProductVideo } from '../lib/media';
@@ -10,23 +10,28 @@ import {
   fetchProductDetailFromFirestore,
   submitReviewToFirestore,
 } from '../lib/firebaseStore';
+import { fetchShopifyProductByHandle, isSafeHttpsUrl } from '../lib/shopify';
 import { getStaticProductDetail } from '../data/catalog';
 import { ProductCard } from '../components/ProductCard';
 
 interface ProductDetailPageProps {
   slug: string;
   firestoreSeeded?: boolean;
+  shopifyActive?: boolean;
+  shopifyProducts?: Product[];
   firebaseUser?: User | null;
   contactWhatsapp?: string;
   wishlistedIds: number[];
   onToggleWishlist: (id: number) => void;
-  onAddToCart: (id: number, quantity?: number) => Promise<void>;
+  onAddToCart: (id: number, quantity?: number, variantIdOverride?: string) => Promise<CartState | null | void>;
   navigate: (route: AppRoute) => void;
 }
 
 export function ProductDetailPage({
   slug,
   firestoreSeeded,
+  shopifyActive,
+  shopifyProducts,
   firebaseUser,
   contactWhatsapp,
   wishlistedIds,
@@ -35,6 +40,7 @@ export function ProductDetailPage({
   navigate,
 }: ProductDetailPageProps) {
   const [product, setProduct] = useState<Product | null>(null);
+  const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [related, setRelated] = useState<Product[]>([]);
   const [activeImage, setActiveImage] = useState('');
@@ -48,11 +54,33 @@ export function ProductDetailPage({
   const [revSuccess, setRevSuccess] = useState('');
 
   async function loadProduct() {
+    if (shopifyActive) {
+      const localMatch = (shopifyProducts || []).find(
+        (p) => p.slug === slug || p.shopify_handle === slug
+      );
+      const shpProduct =
+        localMatch || (await fetchShopifyProductByHandle(slug, shopifyProducts || []));
+      if (shpProduct) {
+        setProduct(shpProduct);
+        setSelectedVariant(shpProduct.shopify_variants?.[0] || null);
+        setRelated(
+          (shopifyProducts || [])
+            .filter((p) => p.category_slug === shpProduct.category_slug && p.id !== shpProduct.id)
+            .slice(0, 4)
+        );
+        setReviews(getStaticProductDetail(slug).reviews);
+        setActiveImage(shpProduct.primary_image);
+        setShowVideo(false);
+        setQuantity(1);
+        return;
+      }
+    }
     if (firestoreSeeded) {
       try {
         const fsDetail = await fetchProductDetailFromFirestore(slug);
         if (fsDetail.product) {
           setProduct(fsDetail.product);
+          setSelectedVariant(null);
           setReviews(fsDetail.reviews);
           setRelated(fsDetail.related);
           setActiveImage(fsDetail.product.primary_image);
@@ -87,7 +115,7 @@ export function ProductDetailPage({
 
   useEffect(() => {
     loadProduct();
-  }, [slug, firestoreSeeded]);
+  }, [slug, firestoreSeeded, shopifyActive, shopifyProducts]);
 
   async function submitReview(e: FormEvent) {
     e.preventDefault();
@@ -130,6 +158,28 @@ export function ProductDetailPage({
   const isWishlisted = wishlistedIds.includes(product.id);
   const notes = (product.scent_notes || '').split('·').map((s) => s.trim()).filter(Boolean);
   const parsedVideo = parseProductVideo(product.video_url);
+  const activePrice = selectedVariant?.price ?? product.price;
+  const activeOldPrice =
+    selectedVariant?.compareAtPrice && selectedVariant.compareAtPrice > activePrice
+      ? selectedVariant.compareAtPrice
+      : product.old_price;
+  const activeDiscount =
+    activeOldPrice && activeOldPrice > activePrice
+      ? Math.round(((activeOldPrice - activePrice) / activeOldPrice) * 100)
+      : product.discount_percent;
+  const activeSku = selectedVariant?.sku || product.sku;
+  const activeStock =
+    selectedVariant
+      ? selectedVariant.availableForSale
+        ? typeof selectedVariant.quantityAvailable === 'number'
+          ? selectedVariant.quantityAvailable
+          : product.stock || 15
+        : 0
+      : product.stock;
+  const variantList = product.shopify_variants || [];
+  const hasMultipleVariants =
+    variantList.length > 1 ||
+    (variantList.length === 1 && variantList[0].title !== 'Default Title');
 
   const categoryRoute: AppRoute =
     product.category_slug === 'watches'
@@ -287,7 +337,7 @@ export function ProductDetailPage({
         <div className="lg:col-span-6 space-y-6">
           <div>
             <p className="text-xs tracking-[0.16em] uppercase text-[#4A1019] mb-2">
-              {product.category_name} · {product.brand} · SKU {product.sku}
+              {product.category_name} · {product.brand} · SKU {activeSku}
             </p>
             <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-[#130D0A]">
               {product.name}
@@ -306,16 +356,16 @@ export function ProductDetailPage({
 
           <div className="flex items-baseline gap-3 pb-4 border-b border-[#130D0A]/10">
             <span className="text-2xl font-bold text-[#130D0A] tabular-nums">
-              {formatPKR(product.price)}
+              {formatPKR(activePrice)}
             </span>
-            {product.old_price && product.old_price > product.price && (
+            {activeOldPrice && activeOldPrice > activePrice && (
               <span className="text-base text-[#130D0A]/45 line-through tabular-nums">
-                {formatPKR(product.old_price)}
+                {formatPKR(activeOldPrice)}
               </span>
             )}
-            {product.discount_percent > 0 && (
+            {activeDiscount > 0 && (
               <span className="bg-[#4A1019] text-[#F7F0E6] text-xs font-medium px-2.5 py-0.5 tabular-nums">
-                {product.discount_percent}% OFF
+                {activeDiscount}% OFF
               </span>
             )}
           </div>
@@ -342,9 +392,43 @@ export function ProductDetailPage({
             </div>
           )}
 
+          {hasMultipleVariants && (
+            <div className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#130D0A]/65">
+                Select Option
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {variantList.map((variant) => {
+                  const isSelected = selectedVariant?.id === variant.id;
+                  return (
+                    <button
+                      key={variant.id}
+                      type="button"
+                      disabled={!variant.availableForSale}
+                      onClick={() => {
+                        setSelectedVariant(variant);
+                        if (variant.imageUrl) {
+                          setActiveImage(variant.imageUrl);
+                          setShowVideo(false);
+                        }
+                      }}
+                      className={`px-3.5 py-2 text-xs font-medium border transition-colors ${
+                        isSelected
+                          ? 'bg-[#130D0A] text-[#F7F0E6] border-[#130D0A]'
+                          : 'bg-white text-[#130D0A] border-[#130D0A]/20 hover:border-[#4A1019]'
+                      } disabled:opacity-40 disabled:line-through`}
+                    >
+                      {variant.title}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="text-xs font-medium">
-            {product.stock > 0 ? (
-              <span className="text-[#4A1019]">In Stock ({product.stock} available for dispatch)</span>
+            {activeStock > 0 ? (
+              <span className="text-[#4A1019]">In Stock ({activeStock} available for dispatch)</span>
             ) : (
               <span className="text-red-700">Currently Out of Stock</span>
             )}
@@ -363,7 +447,7 @@ export function ProductDetailPage({
               <span className="px-4 text-sm font-semibold tabular-nums">{quantity}</span>
               <button
                 type="button"
-                onClick={() => setQuantity((q) => Math.min(product.stock || 1, q + 1))}
+                onClick={() => setQuantity((q) => Math.min(activeStock || 1, q + 1))}
                 aria-label="Increase quantity"
                 className="px-3.5 h-full hover:bg-[#F7F0E6]"
               >
@@ -373,8 +457,8 @@ export function ProductDetailPage({
 
             <button
               type="button"
-              disabled={product.stock <= 0}
-              onClick={() => onAddToCart(product.id, quantity)}
+              disabled={activeStock <= 0}
+              onClick={() => onAddToCart(product.id, quantity, selectedVariant?.id)}
               className="flex-1 min-w-[160px] h-12 px-6 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] disabled:opacity-45 transition-colors"
             >
               Add to Cart
@@ -382,9 +466,13 @@ export function ProductDetailPage({
 
             <button
               type="button"
-              disabled={product.stock <= 0}
+              disabled={activeStock <= 0}
               onClick={async () => {
-                await onAddToCart(product.id, quantity);
+                const updated = await onAddToCart(product.id, quantity, selectedVariant?.id);
+                if (updated && updated.shopify_checkout_url && isSafeHttpsUrl(updated.shopify_checkout_url)) {
+                  window.location.assign(updated.shopify_checkout_url);
+                  return;
+                }
                 navigate({ page: 'checkout' });
               }}
               className="h-12 px-6 bg-[#130D0A] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#2E2019] disabled:opacity-45 transition-colors"

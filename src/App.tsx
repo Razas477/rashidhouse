@@ -21,6 +21,16 @@ import {
 } from './data/catalog';
 import { pathToRoute, routeToPath } from './lib/routing';
 import { applyClientSeo } from './lib/seo';
+import {
+  addShopifyCartLine,
+  applyShopifyDiscountCodes,
+  fetchShopifyCart,
+  fetchShopifyCollections,
+  fetchShopifyProducts,
+  isShopifyStorefrontConfigured,
+  removeShopifyCartLine,
+  updateShopifyCartLine,
+} from './lib/shopify';
 import { Navbar } from './components/Navbar';
 import { CartDrawer } from './components/CartDrawer';
 import { Footer } from './components/Footer';
@@ -106,6 +116,7 @@ export default function App() {
   );
   const [reviews, setReviews] = useState<Review[]>(DEFAULT_REVIEWS);
   const [firestoreSeeded, setFirestoreSeeded] = useState(false);
+  const [shopifyActive, setShopifyActive] = useState(false);
 
   const [cart, setCart] = useState<CartState>({
     items: [],
@@ -234,6 +245,34 @@ export default function App() {
     const apiProducts = Array.isArray(apiProdRes.products) ? apiProdRes.products : [];
     const authoritativeProducts = apiProducts.length > 0 ? apiProducts : DEFAULT_PRODUCTS;
 
+    // Headless Shopify Storefront API overlay (keeps exact House of Rashid design/galleries)
+    if (isShopifyStorefrontConfigured()) {
+      const [shopifyProducts, shopifyCollections] = await Promise.all([
+        withTimeout(fetchShopifyProducts(authoritativeProducts), 4000, null),
+        withTimeout(fetchShopifyCollections(DEFAULT_CATEGORIES), 3500, null),
+      ]);
+      if (shopifyProducts && shopifyProducts.length > 0) {
+        setShopifyActive(true);
+        setSettings({ ...DEFAULT_SETTINGS, ...fsData.settings, ...(bootstrapRes?.settings || {}) });
+        setCategories(
+          shopifyCollections && shopifyCollections.length > 0
+            ? shopifyCollections
+            : DEFAULT_CATEGORIES
+        );
+        setAllProducts(shopifyProducts);
+        setBestSellers(shopifyProducts.filter((p) => p.is_best_seller === 1).slice(0, 6));
+        setFeaturedProducts(shopifyProducts.filter((p) => p.featured === 1));
+        setReviews(
+          fsData.reviews.length > 0
+            ? fsData.reviews
+            : bootstrapRes?.reviews && bootstrapRes.reviews.length > 0
+              ? bootstrapRes.reviews
+              : DEFAULT_REVIEWS
+        );
+        return;
+      }
+    }
+
     if (fsData.seeded && fsData.products.length > 0) {
       const existingSlugs = new Set(fsData.products.map((p) => p.slug));
       const unseededNewItems = authoritativeProducts.filter(
@@ -288,6 +327,13 @@ export default function App() {
   }
 
   async function refreshCart(activeUser = firebaseUser, isSeeded = firestoreSeeded, fee = Number(settings.shipping_fee_pkr || 0)) {
+    if (shopifyActive && isShopifyStorefrontConfigured()) {
+      const shpCart = await fetchShopifyCart(allProducts, fee);
+      if (shpCart) {
+        setCart(shpCart);
+        return;
+      }
+    }
     if (activeUser && activeUser.emailVerified && isSeeded) {
       const fsCart = await fetchFirestoreCart(activeUser.uid, fee);
       setCart(fsCart);
@@ -351,9 +397,35 @@ export default function App() {
     const fee = Number(settings.shipping_fee_pkr || 0);
     refreshCart(firebaseUser, firestoreSeeded, fee);
     refreshWishlist(firebaseUser, firestoreSeeded);
-  }, [authReady, firebaseUser, firestoreSeeded, settings.shipping_fee_pkr]);
+  }, [authReady, firebaseUser, firestoreSeeded, shopifyActive, settings.shipping_fee_pkr]);
 
-  async function handleAddToCart(productId: number, quantity = 1) {
+  async function handleAddToCart(
+    productId: number,
+    quantity = 1,
+    variantIdOverride?: string
+  ): Promise<CartState | null> {
+    if (shopifyActive && isShopifyStorefrontConfigured()) {
+      const prod = allProducts.find((p) => p.id === productId);
+      const chosenVariantId = variantIdOverride || prod?.shopify_variant_id;
+      if (chosenVariantId) {
+        try {
+          const fee = Number(settings.shipping_fee_pkr || 0);
+          const updated = await addShopifyCartLine(
+            chosenVariantId,
+            quantity,
+            allProducts,
+            fee
+          );
+          setCart(updated);
+          setCartOpen(true);
+          showToast('Added to your shopping bag.');
+          return updated;
+        } catch (err) {
+          showToast(err instanceof Error ? err.message : 'Unable to add item to Shopify cart.');
+          return null;
+        }
+      }
+    }
     if (firebaseUser && firebaseUser.emailVerified && firestoreSeeded) {
       const prod = allProducts.find((p) => p.id === productId);
       if (prod?.docId) {
@@ -362,7 +434,7 @@ export default function App() {
         setCart(updated);
         setCartOpen(true);
         showToast('Added to your shopping bag.');
-        return;
+        return updated;
       }
     }
     try {
@@ -383,9 +455,54 @@ export default function App() {
     }
     setCartOpen(true);
     showToast('Added to your shopping bag.');
+    return null;
+  }
+
+  async function handleApplyDiscountCode(code: string) {
+    if (!shopifyActive || !isShopifyStorefrontConfigured()) {
+      throw new Error('Discount codes are active when Shopify checkout is connected.');
+    }
+    const fee = Number(settings.shipping_fee_pkr || 0);
+    const updated = await applyShopifyDiscountCodes([code], allProducts, fee);
+    setCart(updated);
+    const applied = updated.shopify_discount_codes?.find(
+      (d) => d.code.toUpperCase() === code.trim().toUpperCase()
+    );
+    if (applied && applied.applicable) {
+      showToast(`Discount code ${applied.code} applied.`);
+    } else if (applied && !applied.applicable) {
+      throw new Error(`Code "${applied.code}" is not eligible for the items in your bag.`);
+    }
+  }
+
+  async function handleRemoveDiscountCodes() {
+    if (!shopifyActive || !isShopifyStorefrontConfigured()) return;
+    const fee = Number(settings.shipping_fee_pkr || 0);
+    const updated = await applyShopifyDiscountCodes([], allProducts, fee);
+    setCart(updated);
+    showToast('Discount code removed.');
   }
 
   async function handleUpdateCartQty(id: number, quantity: number) {
+    if (shopifyActive && isShopifyStorefrontConfigured()) {
+      const item = cart.items.find((i) => i.id === id);
+      if (item?.shopify_line_id) {
+        try {
+          const fee = Number(settings.shipping_fee_pkr || 0);
+          const updated = await updateShopifyCartLine(
+            item.shopify_line_id,
+            quantity,
+            allProducts,
+            fee
+          );
+          setCart(updated);
+          return;
+        } catch (err) {
+          showToast(err instanceof Error ? err.message : 'Unable to update cart quantity.');
+          return;
+        }
+      }
+    }
     if (firebaseUser && firebaseUser.emailVerified && firestoreSeeded) {
       const item = cart.items.find((i) => i.id === id);
       const prod = allProducts.find((p) => p.id === (item?.product_id || id));
@@ -415,6 +532,20 @@ export default function App() {
   }
 
   async function handleRemoveCart(id: number) {
+    if (shopifyActive && isShopifyStorefrontConfigured()) {
+      const item = cart.items.find((i) => i.id === id);
+      if (item?.shopify_line_id) {
+        try {
+          const fee = Number(settings.shipping_fee_pkr || 0);
+          const updated = await removeShopifyCartLine(item.shopify_line_id, allProducts, fee);
+          setCart(updated);
+          return;
+        } catch (err) {
+          showToast(err instanceof Error ? err.message : 'Unable to remove cart item.');
+          return;
+        }
+      }
+    }
     if (firebaseUser && firebaseUser.emailVerified && firestoreSeeded) {
       const item = cart.items.find((i) => i.id === id);
       const docKey = item?.docId || item?.productDocId || item?.slug;
@@ -479,6 +610,7 @@ export default function App() {
         isLoggedIn={Boolean(user || firebaseUser)}
         isAdmin={isAdmin}
         firestoreSeeded={firestoreSeeded}
+        shopifyActive={shopifyActive}
         allProducts={allProducts}
         onOpenCart={() => setCartOpen(true)}
       />
@@ -517,6 +649,8 @@ export default function App() {
             <CollectionPage
               categorySlug={route.page}
               firestoreSeeded={firestoreSeeded}
+              shopifyActive={shopifyActive}
+              shopifyProducts={allProducts}
               contactWhatsapp={settings.contact_whatsapp}
               wishlistedIds={wishlistedIds}
               onToggleWishlist={handleToggleWishlist}
@@ -528,6 +662,8 @@ export default function App() {
             <ProductDetailPage
               slug={route.slug}
               firestoreSeeded={firestoreSeeded}
+              shopifyActive={shopifyActive}
+              shopifyProducts={allProducts}
               firebaseUser={firebaseUser}
               contactWhatsapp={settings.contact_whatsapp}
               wishlistedIds={wishlistedIds}
@@ -539,6 +675,9 @@ export default function App() {
           {route.page === 'cart' && (
             <CartPage
               cart={cart}
+              shopifyActive={shopifyActive}
+              onApplyDiscount={handleApplyDiscountCode}
+              onRemoveDiscount={handleRemoveDiscountCodes}
               onUpdateQty={handleUpdateCartQty}
               onRemove={handleRemoveCart}
               navigate={navigate}

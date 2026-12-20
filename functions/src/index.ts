@@ -4,7 +4,10 @@ import { defineSecret, defineString } from 'firebase-functions/params';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 
 const PROJECT_ID = 'house-of-rashid';
-const PRIMARY_ADMIN_EMAIL = 'argamers3341@gmail.com';
+const ADMIN_EMAILS = new Set([
+  'argamers3341@gmail.com',
+  'salesrashidpk@gmail.com',
+]);
 const REQUEST_TIMEOUT_MS = 15000;
 const CITIES_CACHE_TTL_MS = 30 * 60 * 1000;
 
@@ -332,8 +335,8 @@ export const bookTcsShipment = onCall<BookTcsRequestData>(
     }
 
     const db = getAdminFirestore();
-    const callerEmail = String(request.auth.token.email || '').toLowerCase();
-    const isPrimaryAdmin = callerEmail === PRIMARY_ADMIN_EMAIL;
+    const callerEmail = String(request.auth.token.email || '').trim().toLowerCase();
+    const isPrimaryAdmin = ADMIN_EMAILS.has(callerEmail);
     if (!isPrimaryAdmin) {
       const adminSnap = await db.collection('admins').doc(request.auth.uid).get();
       if (!adminSnap.exists) {

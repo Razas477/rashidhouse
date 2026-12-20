@@ -5,6 +5,7 @@ import { apiFetch, formatPKR } from '../lib/api';
 import { handleLinkClick, routeToPath } from '../lib/routing';
 import { PRIMARY_NAV_ITEMS } from '../data/storefrontLayout';
 import { BrandLogo } from './BrandLogo';
+import { searchShopifyProducts } from '../lib/shopify';
 
 interface NavbarProps {
   currentRoute: AppRoute;
@@ -15,6 +16,7 @@ interface NavbarProps {
   isLoggedIn: boolean;
   isAdmin?: boolean;
   firestoreSeeded?: boolean;
+  shopifyActive?: boolean;
   allProducts?: Product[];
   onOpenCart: () => void;
 }
@@ -28,6 +30,7 @@ export function Navbar({
   isLoggedIn,
   isAdmin = false,
   firestoreSeeded,
+  shopifyActive,
   allProducts,
   onOpenCart,
 }: NavbarProps) {
@@ -69,7 +72,14 @@ export function Navbar({
     if (!needle) return;
     setSearching(true);
     try {
-      if (firestoreSeeded && allProducts && allProducts.length > 0) {
+      if (shopifyActive) {
+        const remote = await searchShopifyProducts(query.trim(), allProducts || []);
+        if (remote.length > 0) {
+          setResults(remote);
+          return;
+        }
+      }
+      if ((shopifyActive || firestoreSeeded) && allProducts && allProducts.length > 0) {
         setResults(
           allProducts.filter(
             (p) =>

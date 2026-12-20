@@ -12,6 +12,8 @@ import { CustomDecorBanner } from '../components/CustomDecorBanner';
 interface CollectionPageProps {
   categorySlug: SliderCategorySlug;
   firestoreSeeded?: boolean;
+  shopifyActive?: boolean;
+  shopifyProducts?: Product[];
   contactWhatsapp?: string;
   wishlistedIds: number[];
   onToggleWishlist: (id: number) => void;
@@ -65,6 +67,8 @@ const CATEGORY_META: Record<
 export function CollectionPage({
   categorySlug,
   firestoreSeeded,
+  shopifyActive,
+  shopifyProducts,
   contactWhatsapp,
   wishlistedIds,
   onToggleWishlist,
@@ -117,7 +121,35 @@ export function CollectionPage({
         sort,
       };
 
-      if (firestoreSeeded) {
+      if (shopifyActive && shopifyProducts && shopifyProducts.length > 0) {
+        loadedProducts = shopifyProducts.filter((p) => {
+          const inCategory =
+            p.category_slug === categorySlug ||
+            (p.shopify_collections || []).includes(categorySlug);
+          if (!inCategory) return false;
+          if (gender && p.gender !== gender) return false;
+          if (brand && p.brand !== brand) return false;
+          if (family && p.fragrance_family !== family) return false;
+          if (watchStyle && p.watch_style !== watchStyle) return false;
+          if (bagType && p.bag_type !== bagType) return false;
+          if (color && p.color !== color) return false;
+          if (priceRange === 'low' && p.price > 10000) return false;
+          if (priceRange === 'mid' && (p.price < 10000 || p.price > 20000)) return false;
+          if (priceRange === 'high' && p.price < 20000) return false;
+          return true;
+        });
+        if (sort === 'price_asc') {
+          loadedProducts.sort((a, b) => a.price - b.price);
+        } else if (sort === 'price_desc') {
+          loadedProducts.sort((a, b) => b.price - a.price);
+        } else if (sort === 'newest') {
+          loadedProducts.sort((a, b) => b.is_new_arrival - a.is_new_arrival || b.id - a.id);
+        } else {
+          loadedProducts.sort(
+            (a, b) => b.is_best_seller - a.is_best_seller || b.rating_avg - a.rating_avg || a.id - b.id
+          );
+        }
+      } else if (firestoreSeeded) {
         try {
           loadedProducts = await fetchProductsFromFirestore(filterOpts);
         } catch {
@@ -208,7 +240,7 @@ export function CollectionPage({
     return () => {
       ignore = true;
     };
-  }, [categorySlug, firestoreSeeded, activeTab, gender, brand, family, watchStyle, bagType, color, priceRange, sort]);
+  }, [categorySlug, shopifyActive, shopifyProducts, firestoreSeeded, activeTab, gender, brand, family, watchStyle, bagType, color, priceRange, sort]);
 
   const meta = CATEGORY_META[categorySlug];
 

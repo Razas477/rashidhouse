@@ -90,7 +90,10 @@ export function CartDrawer({
                     </button>
                   </div>
 
-                  <p className="text-xs text-[#130D0A]/55 mt-0.5">{item.category_name}</p>
+                  <p className="text-xs text-[#130D0A]/55 mt-0.5">
+                    {item.category_name}
+                    {item.variant_title ? ` · ${item.variant_title}` : ''}
+                  </p>
 
                   <div className="mt-3 flex items-center justify-between">
                     <div className="inline-flex items-center border border-[#130D0A]/20 bg-[#F7F0E6]">
@@ -154,13 +157,22 @@ export function CartDrawer({
               >
                 View Cart
               </a>
-              <a
-                href={routeToPath({ page: 'checkout' })}
-                onClick={(e) => handleLinkClick(e, { page: 'checkout' }, navigate, onClose)}
-                className="py-3 px-4 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] transition-colors"
-              >
-                Checkout
-              </a>
+              {cart.shopify_checkout_url && /^https:\/\//i.test(cart.shopify_checkout_url) ? (
+                <a
+                  href={cart.shopify_checkout_url}
+                  className="py-3 px-4 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] transition-colors"
+                >
+                  Checkout
+                </a>
+              ) : (
+                <a
+                  href={routeToPath({ page: 'checkout' })}
+                  onClick={(e) => handleLinkClick(e, { page: 'checkout' }, navigate, onClose)}
+                  className="py-3 px-4 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] transition-colors"
+                >
+                  Checkout
+                </a>
+              )}
             </div>
           </div>
         )}

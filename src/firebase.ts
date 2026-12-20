@@ -44,6 +44,15 @@ export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export const PRIMARY_ADMIN_EMAIL = 'argamers3341@gmail.com';
+export const ADMIN_EMAILS = [
+  'argamers3341@gmail.com',
+  'salesrashidpk@gmail.com',
+] as const;
+
+export function isAdminEmail(email?: string | null): boolean {
+  if (!email) return false;
+  return (ADMIN_EMAILS as readonly string[]).includes(email.trim().toLowerCase());
+}
 
 export enum OperationType {
   CREATE = 'create',
@@ -97,12 +106,30 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
+export function isFirestoreOfflineError(error: unknown): boolean {
+  if (!error) return false;
+  const code = typeof (error as { code?: unknown }).code === 'string'
+    ? (error as { code: string }).code.toLowerCase()
+    : '';
+  const message = error instanceof Error ? error.message : String(error);
+  const lower = message.toLowerCase();
+  return (
+    code === 'unavailable' ||
+    lower.includes('the client is offline') ||
+    lower.includes('permission denied on the service') ||
+    lower.includes('service firestore.googleapis.com') ||
+    lower.includes('could not reach cloud firestore backend')
+  );
+}
+
 async function testConnection() {
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
+    if (isFirestoreOfflineError(error)) {
+      console.warn(
+        'Cloud Firestore (house-of-rashid) is currently unreachable or not yet enabled. Using local storefront fallback until the (default) Firestore database and Cloud Firestore API are enabled.'
+      );
     }
   }
 }

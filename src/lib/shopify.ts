@@ -1,0 +1,925 @@
+import type { CartDiscountCode, CartItem, CartState, Category, Product, ProductVariant } from '../types';
+
+const MYSHOPIFY_RE = /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i;
+const API_VERSION_RE = /^\d{4}-\d{2}$/;
+const CART_STORAGE_KEY = 'hr_shopify_cart_id_v1';
+
+export function getShopifyClientConfig() {
+  const rawDomain = String(import.meta.env.VITE_SHOPIFY_STORE_DOMAIN || '')
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/.*$/, '')
+    .toLowerCase();
+  const storeDomain = MYSHOPIFY_RE.test(rawDomain) ? rawDomain : '';
+  const token = String(
+    import.meta.env.VITE_SHOPIFY_STOREFRONT_ACCESS_TOKEN ||
+      import.meta.env.VITE_SHOPIFY_STOREFRONT_TOKEN ||
+      ''
+  ).trim();
+  const rawVer = String(import.meta.env.VITE_SHOPIFY_API_VERSION || '2025-01').trim();
+  const apiVersion = API_VERSION_RE.test(rawVer) ? rawVer : '2025-01';
+  const rawAccountUrl = String(import.meta.env.VITE_SHOPIFY_CUSTOMER_ACCOUNT_URL || '').trim();
+  const customerAccountUrl = isSafeHttpsUrl(rawAccountUrl)
+    ? rawAccountUrl
+    : storeDomain
+      ? `https://${storeDomain}/account`
+      : '';
+  return { storeDomain, token, apiVersion, customerAccountUrl };
+}
+
+export function getShopifyCustomerAccountUrl(): string | null {
+  const cfg = getShopifyClientConfig();
+  return cfg.customerAccountUrl || null;
+}
+
+export function isShopifyStorefrontConfigured(): boolean {
+  const cfg = getShopifyClientConfig();
+  return Boolean(cfg.storeDomain && cfg.token);
+}
+
+export function isSafeHttpsUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+async function storefrontGraphql<T = Record<string, unknown>>(
+  query: string,
+  variables: Record<string, unknown> = {}
+): Promise<T> {
+  const cfg = getShopifyClientConfig();
+  if (!cfg.storeDomain || !cfg.token) {
+    throw new Error('Shopify Storefront API is not configured.');
+  }
+  const resp = await fetch(
+    `https://${cfg.storeDomain}/api/${cfg.apiVersion}/graphql.json`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Shopify-Storefront-Access-Token': cfg.token,
+      },
+      body: JSON.stringify({ query, variables }),
+    }
+  );
+  const json = (await resp.json().catch(() => null)) as {
+    data?: T;
+    errors?: Array<{ message?: string }>;
+  } | null;
+  if (!resp.ok || (json?.errors && json.errors.length > 0)) {
+    const msg =
+      json?.errors?.map((e) => e.message).filter(Boolean).join('; ') ||
+      `Shopify Storefront request failed (${resp.status})`;
+    throw new Error(msg);
+  }
+  return (json?.data || {}) as T;
+}
+
+interface ShopifyProductNode {
+  id: string;
+  title: string;
+  handle: string;
+  vendor: string;
+  productType: string;
+  description: string;
+  tags: string[];
+  availableForSale: boolean;
+  featuredImage?: { url: string } | null;
+  images: { edges: Array<{ node: { url: string } }> };
+  collections?: { edges: Array<{ node: { handle: string; title: string } }> };
+  variants: {
+    edges: Array<{
+      node: {
+        id: string;
+        title: string;
+        sku?: string | null;
+        availableForSale: boolean;
+        quantityAvailable?: number | null;
+        image?: { url: string } | null;
+        selectedOptions?: Array<{ name: string; value: string }>;
+        price: { amount: string; currencyCode: string };
+        compareAtPrice?: { amount: string; currencyCode: string } | null;
+      };
+    }>;
+  };
+}
+
+const PRODUCT_FIELDS_FRAGMENT = `
+  fragment ProductFields on Product {
+    id
+    title
+    handle
+    vendor
+    productType
+    description
+    tags
+    availableForSale
+    featuredImage { url }
+    images(first: 10) {
+      edges { node { url } }
+    }
+    collections(first: 10) {
+      edges { node { handle title } }
+    }
+    variants(first: 25) {
+      edges {
+        node {
+          id
+          title
+          sku
+          availableForSale
+          quantityAvailable
+          image { url }
+          selectedOptions { name value }
+          price { amount currencyCode }
+          compareAtPrice { amount currencyCode }
+        }
+      }
+    }
+  }
+`;
+
+function stableNumericId(gid: string, fallback: number): number {
+  const match = gid.match(/(\d+)$/);
+  if (match) {
+    const n = Number(match[1].slice(-9));
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  return fallback;
+}
+
+const CATEGORY_MAP: Record<string, { id: number; name: string; slug: string }> = {
+  perfumes: { id: 1, name: 'Perfumes', slug: 'perfumes' },
+  perfume: { id: 1, name: 'Perfumes', slug: 'perfumes' },
+  fragrance: { id: 1, name: 'Perfumes', slug: 'perfumes' },
+  fragrances: { id: 1, name: 'Perfumes', slug: 'perfumes' },
+  watches: { id: 2, name: 'Watches', slug: 'watches' },
+  watch: { id: 2, name: 'Watches', slug: 'watches' },
+  bags: { id: 3, name: 'Bags', slug: 'bags' },
+  bag: { id: 3, name: 'Bags', slug: 'bags' },
+  handbags: { id: 3, name: 'Bags', slug: 'bags' },
+  decor: { id: 4, name: 'Decor', slug: 'decor' },
+  home: { id: 4, name: 'Decor', slug: 'decor' },
+};
+
+function mapShopifyProduct(
+  node: ShopifyProductNode,
+  idx: number,
+  fallbackBySlug: Map<string, Product>,
+  fallbackBySku: Map<string, Product>
+): Product {
+  const mappedVariants: ProductVariant[] = (node.variants?.edges || []).map(({ node: v }) => ({
+    id: v.id,
+    title: v.title,
+    sku: v.sku || null,
+    availableForSale: v.availableForSale,
+    quantityAvailable:
+      typeof v.quantityAvailable === 'number' ? v.quantityAvailable : null,
+    price: Math.round(Number(v.price?.amount || 0)),
+    compareAtPrice: v.compareAtPrice?.amount
+      ? Math.round(Number(v.compareAtPrice.amount))
+      : null,
+    selectedOptions: v.selectedOptions || [],
+    imageUrl: v.image?.url || null,
+  }));
+
+  const primaryVariant = mappedVariants[0];
+  const sku = String(primaryVariant?.sku || '').trim();
+  const matched =
+    fallbackBySlug.get(node.handle.toLowerCase()) ||
+    (sku ? fallbackBySku.get(sku.toLowerCase()) : undefined);
+
+  const collectionHandles = (node.collections?.edges || []).map((e) =>
+    e.node.handle.toLowerCase()
+  );
+  const resolvedCategoryKey =
+    CATEGORY_MAP[String(node.productType || '').trim().toLowerCase()]
+      ? String(node.productType || '').trim().toLowerCase()
+      : collectionHandles.find((h) => CATEGORY_MAP[h]) ||
+        String(matched?.category_slug || 'perfumes').toLowerCase();
+
+  const cat = CATEGORY_MAP[resolvedCategoryKey] || {
+    id: matched?.category_id || 1,
+    name: matched?.category_name || node.productType || 'Perfumes',
+    slug: matched?.category_slug || 'perfumes',
+  };
+
+  const price = primaryVariant?.price || matched?.price || 0;
+  const rawCompare = primaryVariant?.compareAtPrice || matched?.old_price || null;
+  const oldPrice = rawCompare && rawCompare > price ? rawCompare : null;
+  const discount =
+    oldPrice && price > 0 ? Math.round(((oldPrice - price) / oldPrice) * 100) : 0;
+
+  const remoteImages = (node.images?.edges || []).map((e) => e.node.url).filter(Boolean);
+  const imageUrls =
+    remoteImages.length > 0
+      ? remoteImages
+      : matched?.images?.map((i) => i.image_url) ||
+        (node.featuredImage?.url ? [node.featuredImage.url] : []);
+
+  const qtyTotal = mappedVariants.reduce(
+    (sum, v) => sum + (typeof v.quantityAvailable === 'number' ? Math.max(0, v.quantityAvailable) : 0),
+    0
+  );
+  const hasRealQty = mappedVariants.some((v) => typeof v.quantityAvailable === 'number');
+  const stock = !node.availableForSale
+    ? 0
+    : hasRealQty
+      ? qtyTotal
+      : matched?.stock || 15;
+
+  return {
+    id: matched?.id ?? stableNumericId(node.id, 1000 + idx),
+    docId: matched?.docId,
+    category_id: cat.id,
+    category_name: cat.name,
+    category_slug: cat.slug,
+    name: node.title || matched?.name || 'Luxury Piece',
+    slug: matched?.slug || node.handle,
+    brand: node.vendor || matched?.brand || 'House of Rashid',
+    sku: sku || matched?.sku || `SHP-${idx + 1}`,
+    price,
+    old_price: oldPrice,
+    discount_percent: discount,
+    stock,
+    gender: matched?.gender || 'Unisex',
+    sub_collection: matched?.sub_collection || node.productType || '',
+    fragrance_family: matched?.fragrance_family || '',
+    watch_style: matched?.watch_style || '',
+    bag_type: matched?.bag_type || '',
+    color: matched?.color || '',
+    scent_notes: matched?.scent_notes || '',
+    short_description: matched?.short_description || node.description.slice(0, 140),
+    description: node.description || matched?.description || node.title,
+    featured: matched?.featured ?? 1,
+    is_best_seller: matched?.is_best_seller ?? 0,
+    is_new_arrival: matched?.is_new_arrival ?? 1,
+    rating_avg: matched?.rating_avg ?? 4.9,
+    review_count: matched?.review_count ?? 12,
+    is_sample: 0,
+    primary_image: imageUrls[0] || '/assets/perfumes/deep-ember-bottle.jpg',
+    video_url: matched?.video_url,
+    images: imageUrls.map((url, i) => ({
+      id: i + 1,
+      image_url: url,
+      is_primary: i === 0 ? 1 : 0,
+      sort_order: i + 1,
+    })),
+    shopify_product_id: node.id,
+    shopify_variant_id: primaryVariant?.id,
+    shopify_handle: node.handle,
+    shopify_available: node.availableForSale,
+    shopify_variants: mappedVariants,
+    shopify_collections: collectionHandles,
+  };
+}
+
+export async function fetchShopifyProducts(fallbackCatalog: Product[] = []): Promise<Product[] | null> {
+  if (!isShopifyStorefrontConfigured()) return null;
+
+  const query = `
+    ${PRODUCT_FIELDS_FRAGMENT}
+    query StorefrontCatalog($first: Int!, $after: String) {
+      products(first: $first, after: $after) {
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+        edges {
+          node {
+            ...ProductFields
+          }
+        }
+      }
+    }
+  `;
+
+  try {
+    const allNodes: ShopifyProductNode[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < 3; page += 1) {
+      const data: {
+        products?: {
+          pageInfo?: { hasNextPage: boolean; endCursor: string | null };
+          edges: Array<{ node: ShopifyProductNode }>;
+        };
+      } = await storefrontGraphql(query, { first: 80, after: cursor });
+      const edges = data.products?.edges || [];
+      for (const e of edges) allNodes.push(e.node);
+      if (!data.products?.pageInfo?.hasNextPage || !data.products.pageInfo.endCursor) {
+        break;
+      }
+      cursor = data.products.pageInfo.endCursor;
+    }
+
+    if (allNodes.length === 0) return null;
+
+    const fallbackBySlug = new Map(fallbackCatalog.map((p) => [p.slug.toLowerCase(), p]));
+    const fallbackBySku = new Map(fallbackCatalog.map((p) => [p.sku.toLowerCase(), p]));
+
+    return allNodes.map((node, idx) =>
+      mapShopifyProduct(node, idx, fallbackBySlug, fallbackBySku)
+    );
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchShopifyCollections(fallbackCategories: Category[] = []): Promise<Category[] | null> {
+  if (!isShopifyStorefrontConfigured()) return null;
+
+  const query = `
+    query StorefrontCollections {
+      collections(first: 20) {
+        edges {
+          node {
+            id
+            title
+            handle
+            description
+            image { url }
+          }
+        }
+      }
+    }
+  `;
+
+  try {
+    const data = await storefrontGraphql<{
+      collections?: {
+        edges: Array<{
+          node: {
+            id: string;
+            title: string;
+            handle: string;
+            description: string;
+            image?: { url: string } | null;
+          };
+        }>;
+      };
+    }>(query);
+    const nodes = (data.collections?.edges || []).map((e) => e.node);
+    if (nodes.length === 0) return null;
+
+    const fallbackBySlug = new Map(fallbackCategories.map((c) => [c.slug.toLowerCase(), c]));
+    return nodes.map((c, idx) => {
+      const matched = fallbackBySlug.get(c.handle.toLowerCase());
+      return {
+        id: matched?.id ?? idx + 1,
+        name: c.title || matched?.name || c.handle,
+        slug: c.handle.toLowerCase(),
+        description: c.description || matched?.description || '',
+        banner_image: c.image?.url || matched?.banner_image || '/assets/perfumes/sharp-horizon-set.jpg',
+        display_order: matched?.display_order ?? idx + 1,
+      };
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchShopifyProductByHandle(
+  handle: string,
+  fallbackCatalog: Product[] = []
+): Promise<Product | null> {
+  if (!isShopifyStorefrontConfigured()) return null;
+  const query = `
+    ${PRODUCT_FIELDS_FRAGMENT}
+    query ProductByHandle($handle: String!) {
+      product(handle: $handle) {
+        ...ProductFields
+      }
+    }
+  `;
+  try {
+    const data = await storefrontGraphql<{ product?: ShopifyProductNode | null }>(query, {
+      handle: handle.trim().toLowerCase(),
+    });
+    if (!data.product) return null;
+    const fallbackBySlug = new Map(fallbackCatalog.map((p) => [p.slug.toLowerCase(), p]));
+    const fallbackBySku = new Map(fallbackCatalog.map((p) => [p.sku.toLowerCase(), p]));
+    return mapShopifyProduct(data.product, 0, fallbackBySlug, fallbackBySku);
+  } catch {
+    return null;
+  }
+}
+
+export async function searchShopifyProducts(
+  searchText: string,
+  fallbackCatalog: Product[] = []
+): Promise<Product[]> {
+  if (!isShopifyStorefrontConfigured()) return [];
+  const trimmed = searchText.trim();
+  if (!trimmed) return [];
+  const query = `
+    ${PRODUCT_FIELDS_FRAGMENT}
+    query SearchProducts($q: String!) {
+      products(first: 20, query: $q) {
+        edges {
+          node {
+            ...ProductFields
+          }
+        }
+      }
+    }
+  `;
+  try {
+    const data = await storefrontGraphql<{
+      products?: { edges: Array<{ node: ShopifyProductNode }> };
+    }>(query, { q: trimmed });
+    const fallbackBySlug = new Map(fallbackCatalog.map((p) => [p.slug.toLowerCase(), p]));
+    const fallbackBySku = new Map(fallbackCatalog.map((p) => [p.sku.toLowerCase(), p]));
+    return (data.products?.edges || []).map((e, idx) =>
+      mapShopifyProduct(e.node, idx, fallbackBySlug, fallbackBySku)
+    );
+  } catch {
+    return [];
+  }
+}
+
+const CART_FRAGMENT = `
+  fragment CartFields on Cart {
+    id
+    checkoutUrl
+    totalQuantity
+    discountCodes {
+      code
+      applicable
+    }
+    cost {
+      subtotalAmount { amount currencyCode }
+      totalAmount { amount currencyCode }
+    }
+    lines(first: 50) {
+      edges {
+        node {
+          id
+          quantity
+          merchandise {
+            ... on ProductVariant {
+              id
+              title
+              sku
+              price { amount }
+              compareAtPrice { amount }
+              image { url }
+              product {
+                id
+                title
+                handle
+                productType
+                featuredImage { url }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+
+interface RawShopifyCart {
+  id: string;
+  checkoutUrl?: string;
+  totalQuantity: number;
+  discountCodes?: CartDiscountCode[];
+  cost?: {
+    subtotalAmount?: { amount?: string };
+    totalAmount?: { amount?: string };
+  };
+  lines?: {
+    edges: Array<{
+      node: {
+        id: string;
+        quantity: number;
+        merchandise: {
+          id: string;
+          title?: string;
+          sku?: string | null;
+          price: { amount: string };
+          compareAtPrice?: { amount: string } | null;
+          image?: { url: string } | null;
+          product: {
+            id: string;
+            title: string;
+            handle: string;
+            productType?: string;
+            featuredImage?: { url: string } | null;
+          };
+        };
+      };
+    }>;
+  };
+}
+
+function mapShopifyCart(raw: RawShopifyCart, catalog: Product[] = [], shippingFee = 0): CartState {
+  const byVariant = new Map<string, Product>();
+  for (const p of catalog) {
+    if (p.shopify_variant_id) byVariant.set(p.shopify_variant_id, p);
+    for (const v of p.shopify_variants || []) {
+      byVariant.set(v.id, p);
+    }
+  }
+  const byHandle = new Map(catalog.map((p) => [p.slug.toLowerCase(), p]));
+
+  const items: CartItem[] = (raw.lines?.edges || []).map(({ node }, idx) => {
+    const merch = node.merchandise;
+    const localProd =
+      byVariant.get(merch.id) || byHandle.get(merch.product.handle.toLowerCase());
+    const price = Math.round(Number(merch.price.amount || localProd?.price || 0));
+    const oldPrice = merch.compareAtPrice?.amount
+      ? Math.round(Number(merch.compareAtPrice.amount))
+      : localProd?.old_price || null;
+    const prodId = localProd?.id ?? stableNumericId(merch.product.id, 1000 + idx);
+    const cleanVariantTitle =
+      merch.title && merch.title !== 'Default Title' ? merch.title : undefined;
+
+    return {
+      id: stableNumericId(node.id, prodId + idx),
+      product_id: prodId,
+      quantity: node.quantity,
+      name: merch.product.title || localProd?.name || 'Item',
+      slug: localProd?.slug || merch.product.handle,
+      variant_title: cleanVariantTitle,
+      price,
+      old_price: oldPrice,
+      stock: localProd?.stock ?? 15,
+      category_name: localProd?.category_name || merch.product.productType || 'Collection',
+      image_url:
+        merch.image?.url ||
+        merch.product.featuredImage?.url ||
+        localProd?.primary_image ||
+        '/assets/perfumes/deep-ember-bottle.jpg',
+      shopify_variant_id: merch.id,
+      shopify_line_id: node.id,
+    };
+  });
+
+  const subtotal = Math.round(
+    Number(
+      raw.cost?.subtotalAmount?.amount ||
+        items.reduce((sum, i) => sum + i.price * i.quantity, 0)
+    )
+  );
+  const total = Math.round(
+    Number(raw.cost?.totalAmount?.amount || subtotal + (items.length > 0 ? shippingFee : 0))
+  );
+  const count = raw.totalQuantity || items.reduce((sum, i) => sum + i.quantity, 0);
+  const effShipping = items.length > 0 ? shippingFee : 0;
+
+  return {
+    items,
+    subtotal,
+    shipping_fee: effShipping,
+    total: total > 0 ? total : subtotal + effShipping,
+    count,
+    shopify_cart_id: raw.id,
+    shopify_checkout_url: isSafeHttpsUrl(raw.checkoutUrl) ? raw.checkoutUrl : null,
+    shopify_discount_codes: raw.discountCodes || [],
+  };
+}
+
+function readStoredCartId(): string | null {
+  try {
+    return window.localStorage.getItem(CART_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function saveStoredCartId(cartId: string | null) {
+  try {
+    if (cartId) window.localStorage.setItem(CART_STORAGE_KEY, cartId);
+    else window.localStorage.removeItem(CART_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export async function fetchShopifyCart(catalog: Product[] = [], shippingFee = 0): Promise<CartState | null> {
+  if (!isShopifyStorefrontConfigured()) return null;
+  const cartId = readStoredCartId();
+  if (!cartId) {
+    return {
+      items: [],
+      subtotal: 0,
+      shipping_fee: 0,
+      total: 0,
+      count: 0,
+      shopify_cart_id: null,
+      shopify_checkout_url: null,
+      shopify_discount_codes: [],
+    };
+  }
+  try {
+    const data = await storefrontGraphql<{ cart?: RawShopifyCart | null }>(
+      `${CART_FRAGMENT} query GetCart($id: ID!) { cart(id: $id) { ...CartFields } }`,
+      { id: cartId }
+    );
+    if (!data.cart) {
+      saveStoredCartId(null);
+      return {
+        items: [],
+        subtotal: 0,
+        shipping_fee: 0,
+        total: 0,
+        count: 0,
+        shopify_cart_id: null,
+        shopify_checkout_url: null,
+        shopify_discount_codes: [],
+      };
+    }
+    return mapShopifyCart(data.cart, catalog, shippingFee);
+  } catch {
+    return null;
+  }
+}
+
+export async function addShopifyCartLine(
+  variantId: string,
+  quantity: number,
+  catalog: Product[] = [],
+  shippingFee = 0
+): Promise<CartState> {
+  const existingCartId = readStoredCartId();
+  if (!existingCartId) {
+    const data = await storefrontGraphql<{
+      cartCreate?: { cart?: RawShopifyCart; userErrors?: Array<{ message: string }> };
+    }>(
+      `${CART_FRAGMENT}
+       mutation CreateCart($input: CartInput!) {
+         cartCreate(input: $input) {
+           cart { ...CartFields }
+           userErrors { message }
+         }
+       }`,
+      { input: { lines: [{ merchandiseId: variantId, quantity }] } }
+    );
+    const err = data.cartCreate?.userErrors?.[0]?.message;
+    if (err) throw new Error(err);
+    const created = data.cartCreate?.cart;
+    if (!created) throw new Error('Unable to create Shopify cart.');
+    saveStoredCartId(created.id);
+    return mapShopifyCart(created, catalog, shippingFee);
+  }
+
+  const data = await storefrontGraphql<{
+    cartLinesAdd?: { cart?: RawShopifyCart; userErrors?: Array<{ message: string }> };
+  }>(
+    `${CART_FRAGMENT}
+     mutation AddLines($cartId: ID!, $lines: [CartLineInput!]!) {
+       cartLinesAdd(cartId: $cartId, lines: $lines) {
+         cart { ...CartFields }
+         userErrors { message }
+       }
+     }`,
+    { cartId: existingCartId, lines: [{ merchandiseId: variantId, quantity }] }
+  );
+  const err = data.cartLinesAdd?.userErrors?.[0]?.message;
+  if (err) throw new Error(err);
+  const updated = data.cartLinesAdd?.cart;
+  if (!updated) {
+    saveStoredCartId(null);
+    return addShopifyCartLine(variantId, quantity, catalog, shippingFee);
+  }
+  return mapShopifyCart(updated, catalog, shippingFee);
+}
+
+export async function updateShopifyCartLine(
+  lineId: string,
+  quantity: number,
+  catalog: Product[] = [],
+  shippingFee = 0
+): Promise<CartState> {
+  const cartId = readStoredCartId();
+  if (!cartId) {
+    return { items: [], subtotal: 0, shipping_fee: 0, total: 0, count: 0 };
+  }
+  if (quantity <= 0) {
+    return removeShopifyCartLine(lineId, catalog, shippingFee);
+  }
+  const data = await storefrontGraphql<{
+    cartLinesUpdate?: { cart?: RawShopifyCart; userErrors?: Array<{ message: string }> };
+  }>(
+    `${CART_FRAGMENT}
+     mutation UpdateLines($cartId: ID!, $lines: [CartLineUpdateInput!]!) {
+       cartLinesUpdate(cartId: $cartId, lines: $lines) {
+         cart { ...CartFields }
+         userErrors { message }
+       }
+     }`,
+    { cartId, lines: [{ id: lineId, quantity }] }
+  );
+  const err = data.cartLinesUpdate?.userErrors?.[0]?.message;
+  if (err) throw new Error(err);
+  if (!data.cartLinesUpdate?.cart) throw new Error('Unable to update Shopify cart item.');
+  return mapShopifyCart(data.cartLinesUpdate.cart, catalog, shippingFee);
+}
+
+export async function removeShopifyCartLine(
+  lineId: string,
+  catalog: Product[] = [],
+  shippingFee = 0
+): Promise<CartState> {
+  const cartId = readStoredCartId();
+  if (!cartId) {
+    return { items: [], subtotal: 0, shipping_fee: 0, total: 0, count: 0 };
+  }
+  const data = await storefrontGraphql<{
+    cartLinesRemove?: { cart?: RawShopifyCart; userErrors?: Array<{ message: string }> };
+  }>(
+    `${CART_FRAGMENT}
+     mutation RemoveLines($cartId: ID!, $lineIds: [ID!]!) {
+       cartLinesRemove(cartId: $cartId, lineIds: $lineIds) {
+         cart { ...CartFields }
+         userErrors { message }
+       }
+     }`,
+    { cartId, lineIds: [lineId] }
+  );
+  const err = data.cartLinesRemove?.userErrors?.[0]?.message;
+  if (err) throw new Error(err);
+  if (!data.cartLinesRemove?.cart) throw new Error('Unable to remove Shopify cart item.');
+  return mapShopifyCart(data.cartLinesRemove.cart, catalog, shippingFee);
+}
+
+export async function applyShopifyDiscountCodes(
+  codes: string[],
+  catalog: Product[] = [],
+  shippingFee = 0
+): Promise<CartState> {
+  const cartId = readStoredCartId();
+  if (!cartId) {
+    throw new Error('Add an item to your bag before applying a discount code.');
+  }
+  const cleanCodes = codes.map((c) => c.trim().toUpperCase()).filter(Boolean);
+  const data = await storefrontGraphql<{
+    cartDiscountCodesUpdate?: {
+      cart?: RawShopifyCart;
+      userErrors?: Array<{ message: string }>;
+    };
+  }>(
+    `${CART_FRAGMENT}
+     mutation UpdateDiscountCodes($cartId: ID!, $discountCodes: [String!]!) {
+       cartDiscountCodesUpdate(cartId: $cartId, discountCodes: $discountCodes) {
+         cart { ...CartFields }
+         userErrors { message }
+       }
+     }`,
+    { cartId, discountCodes: cleanCodes }
+  );
+  const err = data.cartDiscountCodesUpdate?.userErrors?.[0]?.message;
+  if (err) throw new Error(err);
+  if (!data.cartDiscountCodesUpdate?.cart) {
+    throw new Error('Unable to update discount code.');
+  }
+  return mapShopifyCart(data.cartDiscountCodesUpdate.cart, catalog, shippingFee);
+}
+
+function escapeCsvCell(value: unknown): string {
+  let str = String(value ?? '');
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  return `"${str.replace(/"/g, '""')}"`;
+}
+
+export function buildShopifyCsvFromCatalog(
+  products: Product[],
+  origin = 'https://houseofrashid.store'
+): string {
+  const headers = [
+    'Handle',
+    'Title',
+    'Body (HTML)',
+    'Vendor',
+    'Product Category',
+    'Type',
+    'Tags',
+    'Published',
+    'Option1 Name',
+    'Option1 Value',
+    'Variant SKU',
+    'Variant Grams',
+    'Variant Inventory Tracker',
+    'Variant Inventory Qty',
+    'Variant Inventory Policy',
+    'Variant Fulfillment Service',
+    'Variant Price',
+    'Variant Compare At Price',
+    'Variant Requires Shipping',
+    'Variant Taxable',
+    'Image Src',
+    'Image Position',
+    'Image Alt Text',
+    'Status',
+  ];
+
+  const cleanOrigin = origin.replace(/\/+$/, '');
+  const rows: string[] = [headers.map(escapeCsvCell).join(',')];
+
+  for (const p of products) {
+    const tags = [p.category_name, p.sub_collection, p.gender, p.color, 'House of Rashid']
+      .filter((t) => Boolean(t && String(t).trim()))
+      .join(', ');
+    const safeDesc = String(p.description || p.short_description || p.name)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+    const bodyHtml = p.scent_notes
+      ? `<p>${safeDesc}</p><p><strong>Highlights:</strong> ${String(p.scent_notes)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')}</p>`
+      : `<p>${safeDesc}</p>`;
+    const grams =
+      p.category_slug === 'decor'
+        ? 1800
+        : p.category_slug === 'bags'
+          ? 900
+          : p.category_slug === 'watches'
+            ? 350
+            : 450;
+
+    const images =
+      p.images && p.images.length > 0
+        ? p.images.map((i) => i.image_url)
+        : [p.primary_image];
+
+    images.forEach((rawUrl, idx) => {
+      const absUrl = /^https?:\/\//i.test(rawUrl)
+        ? rawUrl
+        : `${cleanOrigin}${rawUrl.startsWith('/') ? '' : '/'}${rawUrl}`;
+      if (idx === 0) {
+        rows.push(
+          [
+            p.slug,
+            p.name,
+            bodyHtml,
+            p.brand || 'House of Rashid',
+            '',
+            p.category_name,
+            tags,
+            'TRUE',
+            'Title',
+            'Default Title',
+            p.sku || `HR-${p.id}`,
+            grams,
+            'shopify',
+            Math.max(0, Number(p.stock || 0)),
+            'deny',
+            'manual',
+            Math.round(Number(p.price || 0)),
+            p.old_price && p.old_price > p.price ? Math.round(Number(p.old_price)) : '',
+            'TRUE',
+            'FALSE',
+            absUrl,
+            1,
+            p.name,
+            'active',
+          ]
+            .map(escapeCsvCell)
+            .join(',')
+        );
+      } else {
+        rows.push(
+          [
+            p.slug,
+            '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '',
+            absUrl,
+            idx + 1,
+            `${p.name} - View ${idx + 1}`,
+            '',
+          ]
+            .map(escapeCsvCell)
+            .join(',')
+        );
+      }
+    });
+  }
+
+  return rows.join('\r\n');
+}
+
+export function triggerShopifyCsvDownload(products: Product[]) {
+  const origin =
+    typeof window !== 'undefined' &&
+    !window.location.hostname.includes('localhost') &&
+    !window.location.hostname.includes('127.0.0.1')
+      ? window.location.origin
+      : 'https://houseofrashid.store';
+  const csv = buildShopifyCsvFromCatalog(products, origin);
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'house-of-rashid-shopify-products.csv';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

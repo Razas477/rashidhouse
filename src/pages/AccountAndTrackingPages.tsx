@@ -12,6 +12,7 @@ import {
   updateUserPrivateProfile,
 } from '../lib/firebaseStore';
 import { ProductCard } from '../components/ProductCard';
+import { getShopifyCustomerAccountUrl } from '../lib/shopify';
 
 interface AuthPagesProps {
   mode: 'login' | 'register';
@@ -289,6 +290,21 @@ export function AuthPages({ mode, onAuthSuccess, navigate }: AuthPagesProps) {
             </div>
           </form>
         )}
+        {getShopifyCustomerAccountUrl() && (
+          <div className="pt-4 border-t border-[#130D0A]/10 text-center space-y-2">
+            <p className="text-xs text-[#130D0A]/65">
+              Ordered through Shopify Checkout?
+            </p>
+            <a
+              href={getShopifyCustomerAccountUrl()!}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-block w-full py-2.5 px-4 border border-[#C49A59] bg-[#FAF5EE] text-[#130D0A] text-xs font-semibold uppercase tracking-wider hover:bg-[#C49A59]/20"
+            >
+              Sign In with Shopify Account
+            </a>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -444,6 +460,16 @@ export function AccountPage({
           <h1 className="font-serif text-3xl font-semibold">Welcome, {displayName}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-3 self-start">
+          {getShopifyCustomerAccountUrl() && (
+            <a
+              href={getShopifyCustomerAccountUrl()!}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-5 py-2.5 border border-[#C49A59] bg-[#FAF5EE] text-[#130D0A] text-xs font-semibold uppercase tracking-wider hover:bg-[#C49A59]/20 inline-flex items-center gap-2 transition-colors"
+            >
+              <span>Shopify Orders &amp; Account</span>
+            </a>
+          )}
           {isAdmin && (
             <button
               type="button"
@@ -626,6 +652,21 @@ export function TrackOrderPage({ firestoreSeeded }: { firestoreSeeded?: boolean 
           return;
         }
       }
+      try {
+        const shopifyData = await apiFetch<{ order: Order; items: OrderItem[] }>(
+          '/api/shopify/orders/track',
+          {
+            method: 'POST',
+            body: JSON.stringify({ order_number: orderNumber, phone }),
+          }
+        );
+        if (shopifyData?.order) {
+          setResult(shopifyData);
+          return;
+        }
+      } catch {
+        // Fall back to local server order lookup when Shopify is not connected
+      }
       const data = await apiFetch<{ order: Order; items: OrderItem[] }>('/api/orders/track', {
         method: 'POST',
         body: JSON.stringify({ order_number: orderNumber, phone }),
@@ -702,9 +743,16 @@ export function TrackOrderPage({ firestoreSeeded }: { firestoreSeeded?: boolean 
             </div>
             {result.order.tcs_tracking_number && (
               <div>
-                <p className="text-xs text-[#130D0A]/60">Courier Tracking (TCS)</p>
+                <p className="text-xs text-[#130D0A]/60">
+                  Courier Tracking ({result.order.tcs_courier || 'TCS'})
+                </p>
                 <a
-                  href={`https://www.tcsexpress.com/track/${encodeURIComponent(result.order.tcs_tracking_number)}`}
+                  href={
+                    result.order.shopify_tracking_url &&
+                    /^https:\/\//i.test(result.order.shopify_tracking_url)
+                      ? result.order.shopify_tracking_url
+                      : `https://www.tcsexpress.com/track/${encodeURIComponent(result.order.tcs_tracking_number)}`
+                  }
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-sm font-semibold text-[#4A1019] underline tabular-nums"

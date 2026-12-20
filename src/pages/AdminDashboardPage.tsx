@@ -55,9 +55,11 @@ import {
   DEFAULT_REVIEWS,
   DEFAULT_SETTINGS,
 } from '../data/catalog';
+import { ShopifyAdminPanel } from '../components/ShopifyAdminPanel';
 
 interface AdminOverview {
   seeded?: boolean;
+  offline?: boolean;
   metrics: {
     total_revenue: number;
     total_orders: number;
@@ -131,6 +133,7 @@ export function AdminDashboardPage({
     | 'reviews'
     | 'messages'
     | 'newsletter'
+    | 'shopify'
     | 'settings'
   >('overview');
   const [data, setData] = useState<AdminOverview | null>(null);
@@ -235,6 +238,7 @@ export function AdminDashboardPage({
     };
     setData({
       seeded: fsOverview.seeded,
+      offline: fsOverview.offline,
       metrics: {
         ...fsOverview.metrics,
         total_products: mergedProducts.length,
@@ -1317,7 +1321,18 @@ export function AdminDashboardPage({
         </div>
       </div>
 
-      {isFirebaseAdmin && !data.seeded && (
+      {isFirebaseAdmin && data.offline && (
+        <div className="bg-amber-50 border border-amber-300 text-amber-950 p-5 space-y-1">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-900">
+            Firestore Not Reachable (house-of-rashid)
+          </p>
+          <p className="text-sm leading-relaxed">
+            Cloud Firestore API returned permission denied on service for project <strong>house-of-rashid</strong>. Enable the Cloud Firestore API and create the <strong>(default)</strong> Firestore database in Firebase Console, then deploy <code className="font-mono text-xs">firestore.rules</code> to sync live orders and catalog updates.
+          </p>
+        </div>
+      )}
+
+      {isFirebaseAdmin && !data.seeded && !data.offline && (
         <div className="bg-[#130D0A] text-[#F7F0E6] border border-[#C49A59]/50 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <p className="text-xs uppercase tracking-[0.18em] text-[#C49A59]">
@@ -1350,6 +1365,7 @@ export function AdminDashboardPage({
             'reviews',
             'messages',
             'newsletter',
+            'shopify',
             'settings',
           ] as const
         ).map((t) => (
@@ -2388,6 +2404,13 @@ export function AdminDashboardPage({
             ))}
           </div>
         </div>
+      )}
+
+      {tab === 'shopify' && (
+        <ShopifyAdminPanel
+          firebaseUser={firebaseUser}
+          catalogProducts={data.products}
+        />
       )}
 
       {tab === 'settings' && (

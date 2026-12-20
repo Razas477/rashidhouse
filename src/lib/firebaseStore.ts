@@ -16,7 +16,14 @@ import {
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import { httpsCallable } from 'firebase/functions';
-import { db, functions, handleFirestoreError, OperationType, PRIMARY_ADMIN_EMAIL } from '../firebase';
+import {
+  db,
+  functions,
+  handleFirestoreError,
+  isAdminEmail,
+  isFirestoreOfflineError,
+  OperationType,
+} from '../firebase';
 import type {
   CartItem,
   CartState,
@@ -336,18 +343,22 @@ function mapDocToProduct(docId: string, data: Record<string, unknown>): Product 
 
 export async function checkIsFirebaseAdmin(user: User | null): Promise<boolean> {
   if (!user || !user.emailVerified) return false;
-  if (user.email?.toLowerCase() === PRIMARY_ADMIN_EMAIL) return true;
+  if (isAdminEmail(user.email)) return true;
   const path = `admins/${user.uid}`;
   try {
     const snap = await getDoc(doc(db, 'admins', user.uid));
     return snap.exists();
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      return false;
+    }
     handleFirestoreError(error, OperationType.GET, path);
   }
 }
 
 export async function fetchStorefrontFromFirestore(): Promise<{
   seeded: boolean;
+  offline?: boolean;
   settings: Record<string, string>;
   categories: Category[];
   products: Product[];
@@ -372,6 +383,16 @@ export async function fetchStorefrontFromFirestore(): Promise<{
       }
     }
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      return {
+        seeded: false,
+        offline: true,
+        settings: {},
+        categories: [],
+        products: [],
+        reviews: [],
+      };
+    }
     handleFirestoreError(error, OperationType.GET, settingsPath);
   }
 
@@ -408,6 +429,16 @@ export async function fetchStorefrontFromFirestore(): Promise<{
       })
       .sort((a, b) => a.display_order - b.display_order);
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      return {
+        seeded: false,
+        offline: true,
+        settings,
+        categories: [],
+        products: [],
+        reviews: [],
+      };
+    }
     handleFirestoreError(error, OperationType.LIST, categoriesPath);
   }
 
@@ -422,6 +453,16 @@ export async function fetchStorefrontFromFirestore(): Promise<{
       .map((d) => mapDocToProduct(d.id, d.data() as Record<string, unknown>))
       .sort((a, b) => a.id - b.id);
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      return {
+        seeded: false,
+        offline: true,
+        settings,
+        categories,
+        products: [],
+        reviews: [],
+      };
+    }
     handleFirestoreError(error, OperationType.LIST, productsPath);
   }
 
@@ -448,6 +489,16 @@ export async function fetchStorefrontFromFirestore(): Promise<{
       };
     });
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      return {
+        seeded: settingsExists && products.length > 0,
+        offline: true,
+        settings,
+        categories,
+        products,
+        reviews: [],
+      };
+    }
     handleFirestoreError(error, OperationType.LIST, reviewsPath);
   }
 
@@ -1129,6 +1180,7 @@ export async function subscribeNewsletterInFirestore(uid: string, email: string)
 
 export async function fetchAdminDashboardFromFirestore(): Promise<{
   seeded: boolean;
+  offline?: boolean;
   metrics: {
     total_revenue: number;
     total_orders: number;
@@ -1145,6 +1197,26 @@ export async function fetchAdminDashboardFromFirestore(): Promise<{
   settings: Record<string, string>;
 }> {
   const base = await fetchStorefrontFromFirestore();
+  if (base.offline) {
+    return {
+      seeded: false,
+      offline: true,
+      metrics: {
+        total_revenue: 0,
+        total_orders: 0,
+        pending_orders: 0,
+        total_customers: 0,
+        total_products: 0,
+      },
+      orders: [],
+      products: [],
+      categories: [],
+      reviews: [],
+      messages: [],
+      subscribers: [],
+      settings: {},
+    };
+  }
 
   let orders: Order[] = [];
   try {
@@ -1200,7 +1272,9 @@ export async function fetchAdminDashboardFromFirestore(): Promise<{
       })
     );
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, 'orders');
+    if (!isFirestoreOfflineError(error)) {
+      handleFirestoreError(error, OperationType.LIST, 'orders');
+    }
   }
 
   let messages: ContactMessageRecord[] = [];
@@ -1223,7 +1297,9 @@ export async function fetchAdminDashboardFromFirestore(): Promise<{
       };
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, 'contactMessages');
+    if (!isFirestoreOfflineError(error)) {
+      handleFirestoreError(error, OperationType.LIST, 'contactMessages');
+    }
   }
 
   let subscribers: SubscriberRecord[] = [];
@@ -1241,7 +1317,9 @@ export async function fetchAdminDashboardFromFirestore(): Promise<{
       };
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, 'newsletterSubscribers');
+    if (!isFirestoreOfflineError(error)) {
+      handleFirestoreError(error, OperationType.LIST, 'newsletterSubscribers');
+    }
   }
 
   const uniqueCustomers = new Set(orders.map((o) => o.email.toLowerCase()).filter(Boolean));
@@ -1254,6 +1332,7 @@ export async function fetchAdminDashboardFromFirestore(): Promise<{
 
   return {
     seeded: base.seeded,
+    offline: base.offline,
     metrics: {
       total_revenue: totalRevenue,
       total_orders: orders.length,

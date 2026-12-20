@@ -8,12 +8,41 @@ import { placeFirestoreOrder } from '../lib/firebaseStore';
 
 interface CartPageProps {
   cart: CartState;
+  shopifyActive?: boolean;
+  onApplyDiscount?: (code: string) => Promise<void>;
+  onRemoveDiscount?: () => Promise<void>;
   onUpdateQty: (id: number, qty: number) => void;
   onRemove: (id: number) => void;
   navigate: (route: AppRoute) => void;
 }
 
-export function CartPage({ cart, onUpdateQty, onRemove, navigate }: CartPageProps) {
+export function CartPage({
+  cart,
+  shopifyActive,
+  onApplyDiscount,
+  onRemoveDiscount,
+  onUpdateQty,
+  onRemove,
+  navigate,
+}: CartPageProps) {
+  const [discountInput, setDiscountInput] = useState('');
+  const [discountMsg, setDiscountMsg] = useState('');
+  const [applyingDiscount, setApplyingDiscount] = useState(false);
+
+  async function handleDiscountSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!onApplyDiscount || !discountInput.trim()) return;
+    setApplyingDiscount(true);
+    setDiscountMsg('');
+    try {
+      await onApplyDiscount(discountInput.trim());
+      setDiscountInput('');
+    } catch (err) {
+      setDiscountMsg(err instanceof Error ? err.message : 'Invalid discount code.');
+    } finally {
+      setApplyingDiscount(false);
+    }
+  }
   return (
     <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-12">
       <h1 className="font-serif text-3xl sm:text-4xl font-semibold mb-8">Your Shopping Bag</h1>
@@ -44,7 +73,10 @@ export function CartPage({ cart, onUpdateQty, onRemove, navigate }: CartPageProp
                   className="w-24 h-20 object-cover bg-[#F7F0E6] shrink-0"
                 />
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs text-[#130D0A]/55">{item.category_name}</p>
+                  <p className="text-xs text-[#130D0A]/55">
+                    {item.category_name}
+                    {item.variant_title ? ` · ${item.variant_title}` : ''}
+                  </p>
                   <a
                     href={routeToPath({ page: 'product', slug: item.slug })}
                     onClick={(e) =>
@@ -115,13 +147,69 @@ export function CartPage({ cart, onUpdateQty, onRemove, navigate }: CartPageProp
                 <span className="tabular-nums">{formatPKR(cart.total)}</span>
               </div>
             </div>
-            <a
-              href={routeToPath({ page: 'checkout' })}
-              onClick={(e) => handleLinkClick(e, { page: 'checkout' }, navigate)}
-              className="block text-center w-full py-3.5 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] transition-colors"
-            >
-              Proceed to Checkout
-            </a>
+            {shopifyActive && onApplyDiscount && (
+              <div className="space-y-2 pt-2 border-t border-[#130D0A]/10">
+                <form onSubmit={handleDiscountSubmit} className="flex gap-2">
+                  <input
+                    type="text"
+                    value={discountInput}
+                    onChange={(e) => setDiscountInput(e.target.value.toUpperCase())}
+                    placeholder="Discount code"
+                    className="flex-1 border border-[#130D0A]/20 px-3 py-2 text-xs uppercase"
+                  />
+                  <button
+                    type="submit"
+                    disabled={applyingDiscount || !discountInput.trim()}
+                    className="px-3.5 py-2 bg-[#130D0A] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider disabled:opacity-50"
+                  >
+                    {applyingDiscount ? '...' : 'Apply'}
+                  </button>
+                </form>
+                {discountMsg && <p className="text-xs text-red-700">{discountMsg}</p>}
+                {cart.shopify_discount_codes && cart.shopify_discount_codes.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {cart.shopify_discount_codes.map((d) => (
+                      <span
+                        key={d.code}
+                        className={`text-[11px] px-2 py-0.5 border inline-flex items-center gap-1.5 ${
+                          d.applicable
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                            : 'bg-amber-50 border-amber-200 text-amber-900'
+                        }`}
+                      >
+                        {d.code}
+                        {onRemoveDiscount && (
+                          <button
+                            type="button"
+                            onClick={() => onRemoveDiscount()}
+                            aria-label={`Remove ${d.code}`}
+                            className="hover:underline"
+                          >
+                            ×
+                          </button>
+                        )}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            {cart.shopify_checkout_url && /^https:\/\//i.test(cart.shopify_checkout_url) ? (
+              <a
+                href={cart.shopify_checkout_url}
+                className="block text-center w-full py-3.5 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] transition-colors"
+              >
+                Proceed to Checkout
+              </a>
+            ) : (
+              <a
+                href={routeToPath({ page: 'checkout' })}
+                onClick={(e) => handleLinkClick(e, { page: 'checkout' }, navigate)}
+                className="block text-center w-full py-3.5 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] transition-colors"
+              >
+                Proceed to Checkout
+              </a>
+            )}
             <a
               href={routeToPath({ page: 'perfumes' })}
               onClick={(e) => handleLinkClick(e, { page: 'perfumes' }, navigate)}
@@ -299,6 +387,54 @@ export function CheckoutPage({
               className="px-6 py-3 border border-[#130D0A]/25 text-xs font-semibold uppercase tracking-wider"
             >
               Return Home
+            </a>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (cart.shopify_checkout_url && /^https:\/\//i.test(cart.shopify_checkout_url)) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-14">
+        <div className="bg-white border border-[#130D0A]/15 p-8 sm:p-10 space-y-6">
+          <div className="space-y-1">
+            <p className="text-xs uppercase tracking-[0.2em] text-[#4A1019]">Secure Checkout</p>
+            <h1 className="font-serif text-3xl font-semibold">Complete Your Order</h1>
+            <p className="text-sm text-[#130D0A]/70">
+              You will be redirected to Shopify&apos;s encrypted checkout to confirm shipping, discount codes, and payment method (Cash on Delivery or card).
+            </p>
+          </div>
+          <div className="divide-y divide-[#130D0A]/10 border-t border-b border-[#130D0A]/10">
+            {cart.items.map((item) => (
+              <div key={item.id} className="py-3 flex justify-between text-sm">
+                <span>
+                  {item.name}
+                  {item.variant_title ? ` (${item.variant_title})` : ''} × {item.quantity}
+                </span>
+                <span className="font-semibold tabular-nums">
+                  {formatPKR(item.price * item.quantity)}
+                </span>
+              </div>
+            ))}
+          </div>
+          <div className="flex justify-between items-center text-lg font-bold">
+            <span>Total</span>
+            <span className="tabular-nums">{formatPKR(cart.total)}</span>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <a
+              href={cart.shopify_checkout_url}
+              className="flex-1 text-center py-3.5 px-6 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] transition-colors"
+            >
+              Continue to Shopify Checkout
+            </a>
+            <a
+              href={routeToPath({ page: 'cart' })}
+              onClick={(e) => handleLinkClick(e, { page: 'cart' }, navigate)}
+              className="py-3.5 px-6 border border-[#130D0A]/25 text-xs font-semibold uppercase tracking-wider hover:bg-[#F7F0E6]"
+            >
+              Back to Bag
             </a>
           </div>
         </div>

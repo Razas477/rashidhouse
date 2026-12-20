@@ -5,6 +5,19 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { db, initDatabase } from './server/db.ts';
+import {
+  createShopifyDiscountCode,
+  createShopifyFulfillmentWithTracking,
+  fetchShopifyOverview,
+  generateShopifyProductsCsv,
+  getPublicShopifyStatus,
+  getShopifyServerConfig,
+  shopifyAdminGraphql,
+  shopifyAdminRest,
+  trackShopifyOrderSafe,
+  verifyShopifyWebhookHmac,
+  type ExportableCatalogProduct,
+} from './server/shopify.ts';
 
 initDatabase();
 
@@ -30,7 +43,10 @@ fs.mkdirSync(uploadsDir, { recursive: true });
 app.use('/uploads', express.static(uploadsDir, { maxAge: '7d', etag: true }));
 
 const FIREBASE_PROJECT_ID = 'house-of-rashid';
-const PRIMARY_FIREBASE_ADMIN_EMAIL = 'argamers3341@gmail.com';
+const FIREBASE_ADMIN_EMAILS = new Set([
+  'argamers3341@gmail.com',
+  'salesrashidpk@gmail.com',
+]);
 let cachedGoogleCerts: { certs: Record<string, string>; expiresAt: number } | null = null;
 
 async function getGoogleCerts(): Promise<Record<string, string>> {
@@ -82,7 +98,7 @@ async function verifyFirebaseAdminBearer(req: Request): Promise<boolean> {
       typeof payload.iat !== 'number' ||
       payload.iat > nowSec + 120 ||
       payload.email_verified !== true ||
-      String(payload.email || '').toLowerCase() !== PRIMARY_FIREBASE_ADMIN_EMAIL
+      !FIREBASE_ADMIN_EMAILS.has(String(payload.email || '').trim().toLowerCase())
     ) {
       return false;
     }
@@ -271,6 +287,40 @@ app.post(
     }
     fs.writeFileSync(target, buffer);
     res.status(201).json({ url: `/uploads/${finalName}`, mediaType: spec.mediaType });
+  }
+);
+
+// Shopify Webhook receiver — registered before express.json() so HMAC verifies raw bytes
+app.post(
+  '/api/shopify/webhooks/:topic',
+  express.raw({ type: 'application/json', limit: '2mb' }),
+  (req, res) => {
+    const cfg = getShopifyServerConfig();
+    if (!cfg.webhookConfigured) {
+      res.status(503).json({ error: 'Shopify webhook secret is not configured.' });
+      return;
+    }
+    const hmacHeader = String(req.headers['x-shopify-hmac-sha256'] || '');
+    const rawBody = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    if (!verifyShopifyWebhookHmac(rawBody, hmacHeader, cfg.webhookSecret)) {
+      res.status(401).json({ error: 'Invalid webhook signature.' });
+      return;
+    }
+
+    const topic = String(req.headers['x-shopify-topic'] || req.params.topic || '').slice(0, 80);
+    try {
+      const payload = JSON.parse(rawBody.toString('utf8')) as Record<string, unknown>;
+      if (topic === 'orders/create' || topic === 'orders/updated') {
+        const orderName = String(payload.name || '');
+        const email = String(payload.email || '');
+        if (orderName) {
+          console.log(`[Shopify Webhook] ${topic} received for order ${orderName} (${email ? 'with email' : 'no email'})`);
+        }
+      }
+      res.status(200).json({ ok: true, topic });
+    } catch {
+      res.status(400).json({ error: 'Malformed webhook payload.' });
+    }
   }
 );
 
@@ -1279,6 +1329,289 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
     stmt.run(k, String(v));
   }
   res.json({ ok: true });
+});
+
+// ---------- SHOPIFY HEADLESS & ADMIN INTEGRATION ENDPOINTS ----------
+
+app.get('/api/shopify/status', (_req, res) => {
+  res.json(getPublicShopifyStatus());
+});
+
+app.get('/api/shopify/overview', requireAnyAdmin, async (_req, res) => {
+  try {
+    const cfg = getShopifyServerConfig();
+    if (!cfg.adminConfigured) {
+      res.json({
+        configured: false,
+        status: getPublicShopifyStatus(),
+      });
+      return;
+    }
+    const overview = await fetchShopifyOverview();
+    res.json({
+      configured: true,
+      status: getPublicShopifyStatus(),
+      data: overview,
+    });
+  } catch (err) {
+    res.status(502).json({
+      error: err instanceof Error ? err.message : 'Unable to reach Shopify Admin API.',
+    });
+  }
+});
+
+app.post('/api/shopify/orders/fulfill', requireAnyAdmin, async (req, res) => {
+  const { orderGid, trackingNumber, trackingCompany, trackingUrl, notifyCustomer } = req.body as {
+    orderGid?: string;
+    trackingNumber?: string;
+    trackingCompany?: string;
+    trackingUrl?: string;
+    notifyCustomer?: boolean;
+  };
+  if (!orderGid || !/^gid:\/\/shopify\/Order\/\d+$/.test(String(orderGid).trim())) {
+    res.status(400).json({ error: 'Valid Shopify order ID (gid://shopify/Order/...) is required.' });
+    return;
+  }
+  const cleanCn = String(trackingNumber || '').trim();
+  if (cleanCn.length < 3) {
+    res.status(400).json({ error: 'Enter a valid TCS tracking number (CN).' });
+    return;
+  }
+  try {
+    const fulfillment = await createShopifyFulfillmentWithTracking({
+      orderGid: String(orderGid).trim(),
+      trackingNumber: cleanCn,
+      trackingCompany: String(trackingCompany || 'TCS').trim().slice(0, 40),
+      trackingUrl: trackingUrl ? String(trackingUrl).trim() : undefined,
+      notifyCustomer: notifyCustomer !== false,
+    });
+    res.json({ ok: true, fulfillment });
+  } catch (err) {
+    res.status(502).json({
+      error: err instanceof Error ? err.message : 'Failed to create Shopify fulfillment.',
+    });
+  }
+});
+
+app.post('/api/shopify/variants/update', requireAnyAdmin, async (req, res) => {
+  const { variantGid, price, compareAtPrice, productGid } = req.body as {
+    productGid?: string;
+    variantGid?: string;
+    price?: number;
+    compareAtPrice?: number | null;
+  };
+  if (
+    !productGid ||
+    !/^gid:\/\/shopify\/Product\/\d+$/.test(String(productGid).trim()) ||
+    !variantGid ||
+    !/^gid:\/\/shopify\/ProductVariant\/\d+$/.test(String(variantGid).trim())
+  ) {
+    res.status(400).json({ error: 'Valid Shopify product and variant IDs are required.' });
+    return;
+  }
+  const numPrice = Number(price);
+  if (!Number.isFinite(numPrice) || numPrice <= 0) {
+    res.status(400).json({ error: 'Enter a valid positive PKR price.' });
+    return;
+  }
+  try {
+    const mutation = `
+      mutation UpdateVariantPrice($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
+        productVariantsBulkUpdate(productId: $productId, variants: $variants) {
+          productVariants { id price compareAtPrice }
+          userErrors { field message }
+        }
+      }
+    `;
+    const variantInput: Record<string, unknown> = {
+      id: String(variantGid).trim(),
+      price: String(Math.round(numPrice)),
+    };
+    if (compareAtPrice !== undefined && compareAtPrice !== null && Number(compareAtPrice) > 0) {
+      variantInput.compareAtPrice = String(Math.round(Number(compareAtPrice)));
+    }
+    const result = await shopifyAdminGraphql<{
+      productVariantsBulkUpdate?: {
+        productVariants?: unknown[];
+        userErrors?: Array<{ message: string }>;
+      };
+    }>(mutation, { productId: String(productGid).trim(), variants: [variantInput] });
+
+    const errs = result.productVariantsBulkUpdate?.userErrors || [];
+    if (errs.length > 0) {
+      res.status(400).json({ error: errs.map((e) => e.message).join('; ') });
+      return;
+    }
+    res.json({ ok: true, variants: result.productVariantsBulkUpdate?.productVariants || [] });
+  } catch (err) {
+    res.status(502).json({
+      error: err instanceof Error ? err.message : 'Unable to update Shopify variant price.',
+    });
+  }
+});
+
+app.post('/api/shopify/discounts', requireAnyAdmin, async (req, res) => {
+  const { code, title, type, value } = req.body as {
+    code?: string;
+    title?: string;
+    type?: 'percentage' | 'fixed';
+    value?: number;
+  };
+  if (!code) {
+    res.status(400).json({ error: 'Discount code is required.' });
+    return;
+  }
+  try {
+    const discount = await createShopifyDiscountCode({
+      code: String(code),
+      title: String(title || code),
+      type: type === 'fixed' ? 'fixed' : 'percentage',
+      value: Number(value),
+    });
+    res.status(201).json({ ok: true, discount });
+  } catch (err) {
+    res.status(400).json({
+      error: err instanceof Error ? err.message : 'Unable to create discount code.',
+    });
+  }
+});
+
+app.post('/api/shopify/sync-catalog', requireAnyAdmin, async (req, res) => {
+  try {
+    const cfg = getShopifyServerConfig();
+    if (!cfg.adminConfigured) {
+      res.status(400).json({
+        error: 'Shopify Admin API is not configured yet. Add SHOPIFY_STORE_DOMAIN and SHOPIFY_ADMIN_ACCESS_TOKEN first.',
+      });
+      return;
+    }
+
+    const origin = resolvePublicOrigin(req);
+    const localRows = hydrateProducts(
+      db
+        .prepare(
+          `SELECT p.*, c.name as category_name, c.slug as category_slug
+           FROM products p JOIN categories c ON c.id = p.category_id
+           ORDER BY p.id ASC`
+        )
+        .all() as Record<string, unknown>[]
+    ) as unknown as ExportableCatalogProduct[];
+
+    const existingHandles = new Set<string>();
+    const existingRes = await shopifyAdminGraphql<{
+      products?: { edges: Array<{ node: { handle: string } }> };
+    }>(`query { products(first: 250) { edges { node { handle } } } }`);
+    for (const edge of existingRes.products?.edges || []) {
+      existingHandles.add(edge.node.handle);
+    }
+
+    let created = 0;
+    let skipped = 0;
+    const errors: Array<{ name: string; error: string }> = [];
+
+    for (const p of localRows) {
+      if (existingHandles.has(p.slug)) {
+        skipped += 1;
+        continue;
+      }
+      const images = (p.images || [])
+        .map((img) => toAbsoluteAsset(origin, img.image_url))
+        .filter((u) => /^https?:\/\//i.test(u) && !u.includes('localhost') && !u.includes('127.0.0.1'))
+        .map((src) => ({ src, alt: p.name }));
+
+      const tags = [p.category_name, p.sub_collection, p.gender, p.color, 'House of Rashid']
+        .filter(Boolean)
+        .join(', ');
+
+      try {
+        await shopifyAdminRest('/products.json', {
+          method: 'POST',
+          body: {
+            product: {
+              title: p.name,
+              handle: p.slug,
+              body_html: `<p>${escHtml(p.description || p.short_description || p.name)}</p>`,
+              vendor: p.brand || 'House of Rashid',
+              product_type: p.category_name,
+              tags,
+              status: 'active',
+              variants: [
+                {
+                  price: String(Math.round(Number(p.price || 0))),
+                  compare_at_price:
+                    p.old_price && p.old_price > p.price ? String(Math.round(Number(p.old_price))) : null,
+                  sku: p.sku || `HR-${p.id}`,
+                  inventory_management: 'shopify',
+                  inventory_quantity: Math.max(0, Number(p.stock || 0)),
+                },
+              ],
+              ...(images.length > 0 ? { images } : {}),
+            },
+          },
+        });
+        created += 1;
+      } catch (err) {
+        errors.push({
+          name: p.name,
+          error: err instanceof Error ? err.message : 'Failed to create product.',
+        });
+      }
+    }
+
+    res.json({ ok: true, created, skipped, errors, total: localRows.length });
+  } catch (err) {
+    res.status(502).json({
+      error: err instanceof Error ? err.message : 'Shopify catalog sync failed.',
+    });
+  }
+});
+
+app.get('/api/shopify/export-csv', requireAnyAdmin, (req, res) => {
+  const origin = resolvePublicOrigin(req);
+  const effectiveOrigin =
+    origin.includes('localhost') || origin.includes('127.0.0.1')
+      ? 'https://houseofrashid.store'
+      : origin;
+  const localRows = hydrateProducts(
+    db
+      .prepare(
+        `SELECT p.*, c.name as category_name, c.slug as category_slug
+         FROM products p JOIN categories c ON c.id = p.category_id
+         ORDER BY p.category_id ASC, p.id ASC`
+      )
+      .all() as Record<string, unknown>[]
+  ) as unknown as ExportableCatalogProduct[];
+
+  const csv = generateShopifyProductsCsv(localRows, effectiveOrigin);
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="house-of-rashid-shopify-products.csv"');
+  res.send(csv);
+});
+
+app.post('/api/shopify/orders/track', async (req, res) => {
+  const cfg = getShopifyServerConfig();
+  if (!cfg.adminConfigured) {
+    res.status(404).json({ error: 'Shopify tracking is not connected yet.' });
+    return;
+  }
+  const orderNumber = String(req.body?.order_number || '').trim();
+  const phoneOrEmail = String(req.body?.phone || req.body?.email || '').trim();
+  if (!orderNumber || phoneOrEmail.length < 5) {
+    res.status(400).json({ error: 'Enter both your order number and phone or email.' });
+    return;
+  }
+  try {
+    const result = await trackShopifyOrderSafe(orderNumber, phoneOrEmail);
+    if (!result) {
+      res.status(404).json({ error: 'No matching Shopify order found for those details.' });
+      return;
+    }
+    res.json(result);
+  } catch (err) {
+    res.status(502).json({
+      error: err instanceof Error ? err.message : 'Unable to look up Shopify order.',
+    });
+  }
 });
 
 // ---------- SEO, SITEMAP, ROBOTS & VITE / STATIC MOUNT ----------

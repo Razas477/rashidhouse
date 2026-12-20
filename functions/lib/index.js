@@ -6,7 +6,10 @@ const firestore_1 = require("firebase-admin/firestore");
 const params_1 = require("firebase-functions/params");
 const https_1 = require("firebase-functions/v2/https");
 const PROJECT_ID = 'house-of-rashid';
-const PRIMARY_ADMIN_EMAIL = 'argamers3341@gmail.com';
+const ADMIN_EMAILS = new Set([
+    'argamers3341@gmail.com',
+    'salesrashidpk@gmail.com',
+]);
 const REQUEST_TIMEOUT_MS = 15000;
 const CITIES_CACHE_TTL_MS = 30 * 60 * 1000;
 const tcsUsername = (0, params_1.defineSecret)('TCS_USERNAME');
@@ -256,8 +259,8 @@ exports.bookTcsShipment = (0, https_1.onCall)({
         throw new https_1.HttpsError('permission-denied', 'A verified administrator Google account is required.');
     }
     const db = getAdminFirestore();
-    const callerEmail = String(request.auth.token.email || '').toLowerCase();
-    const isPrimaryAdmin = callerEmail === PRIMARY_ADMIN_EMAIL;
+    const callerEmail = String(request.auth.token.email || '').trim().toLowerCase();
+    const isPrimaryAdmin = ADMIN_EMAILS.has(callerEmail);
     if (!isPrimaryAdmin) {
         const adminSnap = await db.collection('admins').doc(request.auth.uid).get();
         if (!adminSnap.exists) {
