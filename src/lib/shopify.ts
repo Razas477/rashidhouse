@@ -712,7 +712,8 @@ export async function addShopifyCartLine(
   variantId: string,
   quantity: number,
   catalog: Product[] = [],
-  shippingFee = 0
+  shippingFee = 0,
+  _retried = false
 ): Promise<CartState> {
   const existingCartId = readStoredCartId();
   if (!existingCartId) {
@@ -749,13 +750,116 @@ export async function addShopifyCartLine(
     { cartId: existingCartId, lines: [{ merchandiseId: variantId, quantity }] }
   );
   const err = data.cartLinesAdd?.userErrors?.[0]?.message;
-  if (err) throw new Error(err);
+  if (err) {
+    const isStaleCart = /does not exist|not found|invalid.*cart|expired/i.test(err);
+    if (isStaleCart && !_retried) {
+      saveStoredCartId(null);
+      return addShopifyCartLine(variantId, quantity, catalog, shippingFee, true);
+    }
+    throw new Error(err);
+  }
   const updated = data.cartLinesAdd?.cart;
   if (!updated) {
-    saveStoredCartId(null);
-    return addShopifyCartLine(variantId, quantity, catalog, shippingFee);
+    if (!_retried) {
+      saveStoredCartId(null);
+      return addShopifyCartLine(variantId, quantity, catalog, shippingFee, true);
+    }
+    throw new Error('Unable to add item to Shopify cart.');
   }
   return mapShopifyCart(updated, catalog, shippingFee);
+}
+
+export async function createShopifyCheckoutFromCartItems(
+  items: CartItem[],
+  catalog: Product[] = [],
+  shippingFee = 0,
+  buyerInfo?: { email?: string; phone?: string }
+): Promise<CartState> {
+  if (!isShopifyStorefrontConfigured()) {
+    throw new Error(
+      'Shopify Storefront checkout is not configured yet. Add VITE_SHOPIFY_STORE_DOMAIN and VITE_SHOPIFY_STOREFRONT_ACCESS_TOKEN in your deployment environment variables.'
+    );
+  }
+  if (items.length === 0) {
+    throw new Error('Your shopping bag is empty.');
+  }
+
+  const lines: Array<{ merchandiseId: string; quantity: number }> = [];
+  const missingProducts: string[] = [];
+
+  for (const item of items) {
+    let variantId =
+      item.shopify_variant_id && /^gid:\/\/shopify\/ProductVariant\/\d+$/.test(item.shopify_variant_id)
+        ? item.shopify_variant_id
+        : undefined;
+
+    if (!variantId) {
+      const localMatch = catalog.find(
+        (p) =>
+          p.id === item.product_id ||
+          p.slug.toLowerCase() === String(item.slug || '').toLowerCase()
+      );
+      if (localMatch?.shopify_variant_id) {
+        variantId = localMatch.shopify_variant_id;
+      }
+    }
+
+    if (!variantId && item.slug) {
+      const liveProd = await fetchShopifyProductByHandle(item.slug, catalog);
+      const availVariant =
+        liveProd?.shopify_variants?.find((v) => v.availableForSale) ||
+        liveProd?.shopify_variants?.[0];
+      variantId = availVariant?.id || liveProd?.shopify_variant_id;
+    }
+
+    if (!variantId) {
+      missingProducts.push(item.name || item.slug);
+      continue;
+    }
+    lines.push({ merchandiseId: variantId, quantity: Math.max(1, Math.round(item.quantity || 1)) });
+  }
+
+  if (missingProducts.length > 0) {
+    throw new Error(
+      `The following item(s) could not be matched to a published Shopify product on your Headless sales channel: ${missingProducts.join(', ')}. Ensure they are imported and published to Headless in Shopify Admin.`
+    );
+  }
+
+  const input: Record<string, unknown> = { lines };
+  const cleanEmail = String(buyerInfo?.email || '').trim();
+  const buyerIdentity: Record<string, string> = {};
+  if (cleanEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    buyerIdentity.email = cleanEmail;
+  }
+  if (Object.keys(buyerIdentity).length > 0) {
+    input.buyerIdentity = buyerIdentity;
+  }
+
+  const data = await storefrontGraphql<{
+    cartCreate?: { cart?: RawShopifyCart; userErrors?: Array<{ message: string }> };
+  }>(
+    `${CART_FRAGMENT}
+     mutation CreateCheckoutCart($input: CartInput!) {
+       cartCreate(input: $input) {
+         cart { ...CartFields }
+         userErrors { message }
+       }
+     }`,
+    { input }
+  );
+
+  const err = data.cartCreate?.userErrors?.[0]?.message;
+  if (err) throw new Error(err);
+  const created = data.cartCreate?.cart;
+  if (!created) {
+    throw new Error('Unable to create Shopify checkout session.');
+  }
+  saveStoredCartId(created.id);
+  const mapped = mapShopifyCart(created, catalog, shippingFee);
+  if (!mapped.shopify_checkout_url || !isSafeHttpsUrl(mapped.shopify_checkout_url)) {
+    throw new Error('Shopify did not return a valid hosted checkout URL.');
+  }
+  return mapped;
 }
 
 export async function updateShopifyCartLine(

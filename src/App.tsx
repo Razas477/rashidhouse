@@ -248,8 +248,8 @@ export default function App() {
     // Headless Shopify Storefront API overlay (keeps exact House of Rashid design/galleries)
     if (isShopifyStorefrontConfigured()) {
       const [shopifyProducts, shopifyCollections] = await Promise.all([
-        withTimeout(fetchShopifyProducts(authoritativeProducts), 4000, null),
-        withTimeout(fetchShopifyCollections(DEFAULT_CATEGORIES), 3500, null),
+        withTimeout(fetchShopifyProducts(authoritativeProducts), 10000, null),
+        withTimeout(fetchShopifyCollections(DEFAULT_CATEGORIES), 7000, null),
       ]);
       if (shopifyProducts && shopifyProducts.length > 0) {
         setShopifyActive(true);
@@ -689,7 +689,10 @@ export default function App() {
               user={user}
               firebaseUser={firebaseUser}
               firestoreSeeded={firestoreSeeded}
+              shopifyActive={shopifyActive}
+              catalogProducts={allProducts}
               settings={settings}
+              onShopifyCartCreated={(nextCart) => setCart(nextCart)}
               onOrderComplete={() => refreshCart(firebaseUser, firestoreSeeded, Number(settings.shipping_fee_pkr || 0))}
               navigate={navigate}
             />

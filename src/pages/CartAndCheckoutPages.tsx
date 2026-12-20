@@ -1,10 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
 import { Minus, Plus, Trash2, CheckCircle2, ArrowLeft } from 'lucide-react';
-import type { AppRoute, CartState, Order, OrderItem, UserProfile } from '../types';
+import type { AppRoute, CartState, Order, OrderItem, Product, UserProfile } from '../types';
 import { apiFetch, formatPKR } from '../lib/api';
 import { handleLinkClick, routeToPath } from '../lib/routing';
 import { placeFirestoreOrder } from '../lib/firebaseStore';
+import {
+  createShopifyCheckoutFromCartItems,
+  isSafeHttpsUrl,
+  isShopifyStorefrontConfigured,
+} from '../lib/shopify';
 
 interface CartPageProps {
   cart: CartState;
@@ -230,7 +235,10 @@ interface CheckoutPageProps {
   user: UserProfile | null;
   firebaseUser?: User | null;
   firestoreSeeded?: boolean;
+  shopifyActive?: boolean;
+  catalogProducts?: Product[];
   settings: Record<string, string>;
+  onShopifyCartCreated?: (nextCart: CartState) => void;
   onOrderComplete: () => Promise<void>;
   navigate: (route: AppRoute) => void;
 }
@@ -250,7 +258,10 @@ export function CheckoutPage({
   user,
   firebaseUser,
   firestoreSeeded,
+  shopifyActive,
+  catalogProducts = [],
   settings,
+  onShopifyCartCreated,
   onOrderComplete,
   navigate,
 }: CheckoutPageProps) {
@@ -265,6 +276,7 @@ export function CheckoutPage({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [confirmed, setConfirmed] = useState<{ order: Order; items: OrderItem[] } | null>(null);
+  const shopifyConfigured = Boolean(shopifyActive) || isShopifyStorefrontConfigured();
 
   useEffect(() => {
     if (!user) return;
@@ -276,11 +288,42 @@ export function CheckoutPage({
     if (user.province) setProvince(user.province);
   }, [user]);
 
+  async function handleStartShopifyCheckout() {
+    setError('');
+    if (cart.shopify_checkout_url && isSafeHttpsUrl(cart.shopify_checkout_url)) {
+      window.location.assign(cart.shopify_checkout_url);
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const fee = Number(settings.shipping_fee_pkr || 0);
+      const updated = await createShopifyCheckoutFromCartItems(cart.items, catalogProducts, fee, {
+        email: email || user?.email || undefined,
+      });
+      onShopifyCartCreated?.(updated);
+      if (updated.shopify_checkout_url && isSafeHttpsUrl(updated.shopify_checkout_url)) {
+        window.location.assign(updated.shopify_checkout_url);
+        return;
+      }
+      throw new Error('Shopify did not return a valid hosted checkout URL.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to start Shopify checkout.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError('');
     setSubmitting(true);
     try {
+      // Never hit legacy /api/orders when Shopify Headless is configured — use Shopify hosted checkoutUrl.
+      if (shopifyConfigured) {
+        await handleStartShopifyCheckout();
+        return;
+      }
+
       if (firebaseUser && firebaseUser.emailVerified && firestoreSeeded) {
         const res = await placeFirestoreOrder({
           uid: firebaseUser.uid,
@@ -315,7 +358,14 @@ export function CheckoutPage({
       setConfirmed(res);
       await onOrderComplete();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to place order.');
+      const rawMsg = err instanceof Error ? err.message : 'Unable to place order.';
+      if (rawMsg.includes('(404)')) {
+        setError(
+          'Online checkout is not connected yet. Add VITE_SHOPIFY_STORE_DOMAIN and VITE_SHOPIFY_STOREFRONT_ACCESS_TOKEN in your host settings to redirect orders to Shopify Checkout.'
+        );
+      } else {
+        setError(rawMsg);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -394,7 +444,11 @@ export function CheckoutPage({
     );
   }
 
-  if (cart.shopify_checkout_url && /^https:\/\//i.test(cart.shopify_checkout_url)) {
+  if (
+    cart.items.length > 0 &&
+    ((cart.shopify_checkout_url && isSafeHttpsUrl(cart.shopify_checkout_url)) || shopifyConfigured)
+  ) {
+    const hasDirectUrl = Boolean(cart.shopify_checkout_url && isSafeHttpsUrl(cart.shopify_checkout_url));
     return (
       <div className="max-w-2xl mx-auto px-4 py-14">
         <div className="bg-white border border-[#130D0A]/15 p-8 sm:p-10 space-y-6">
@@ -402,7 +456,7 @@ export function CheckoutPage({
             <p className="text-xs uppercase tracking-[0.2em] text-[#4A1019]">Secure Checkout</p>
             <h1 className="font-serif text-3xl font-semibold">Complete Your Order</h1>
             <p className="text-sm text-[#130D0A]/70">
-              You will be redirected to Shopify&apos;s encrypted checkout to confirm shipping, discount codes, and payment method (Cash on Delivery or card).
+              You will be redirected to Shopify&apos;s encrypted checkout to confirm shipping, discount codes, and the payment methods enabled in your Shopify store.
             </p>
           </div>
           <div className="divide-y divide-[#130D0A]/10 border-t border-b border-[#130D0A]/10">
@@ -422,13 +476,29 @@ export function CheckoutPage({
             <span>Total</span>
             <span className="tabular-nums">{formatPKR(cart.total)}</span>
           </div>
+          {error && (
+            <div className="p-3.5 bg-red-50 border border-red-200 text-xs text-red-800 leading-relaxed">
+              {error}
+            </div>
+          )}
           <div className="flex flex-wrap gap-3">
-            <a
-              href={cart.shopify_checkout_url}
-              className="flex-1 text-center py-3.5 px-6 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] transition-colors"
-            >
-              Continue to Shopify Checkout
-            </a>
+            {hasDirectUrl ? (
+              <a
+                href={cart.shopify_checkout_url!}
+                className="flex-1 text-center py-3.5 px-6 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] transition-colors"
+              >
+                Continue to Shopify Checkout
+              </a>
+            ) : (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleStartShopifyCheckout}
+                className="flex-1 text-center py-3.5 px-6 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] disabled:opacity-50 transition-colors"
+              >
+                {submitting ? 'Preparing Shopify Checkout...' : 'Continue to Shopify Checkout'}
+              </button>
+            )}
             <a
               href={routeToPath({ page: 'cart' })}
               onClick={(e) => handleLinkClick(e, { page: 'cart' }, navigate)}
