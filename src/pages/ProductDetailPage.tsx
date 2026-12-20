@@ -10,7 +10,11 @@ import {
   fetchProductDetailFromFirestore,
   submitReviewToFirestore,
 } from '../lib/firebaseStore';
-import { fetchShopifyProductByHandle, isSafeHttpsUrl } from '../lib/shopify';
+import {
+  fetchShopifyProductByHandle,
+  isSafeHttpsUrl,
+  searchShopifyProducts,
+} from '../lib/shopify';
 import { getStaticProductDetail } from '../data/catalog';
 import { ProductCard } from '../components/ProductCard';
 
@@ -55,17 +59,35 @@ export function ProductDetailPage({
 
   async function loadProduct() {
     if (shopifyActive) {
+      const normalizedSlug = slug.trim().toLowerCase();
       const localMatch = (shopifyProducts || []).find(
-        (p) => p.slug === slug || p.shopify_handle === slug
+        (p) =>
+          p.slug.trim().toLowerCase() === normalizedSlug ||
+          (p.shopify_handle || '').trim().toLowerCase() === normalizedSlug
       );
-      const shpProduct =
-        localMatch || (await fetchShopifyProductByHandle(slug, shopifyProducts || []));
+      let shpProduct =
+        localMatch || (await fetchShopifyProductByHandle(normalizedSlug, shopifyProducts || []));
+      if (!shpProduct && normalizedSlug) {
+        const titleHint = normalizedSlug.replace(/-/g, ' ');
+        const searched = await searchShopifyProducts(titleHint, shopifyProducts || []);
+        shpProduct =
+          searched.find(
+            (p) =>
+              p.slug.trim().toLowerCase() === normalizedSlug ||
+              (p.shopify_handle || '').trim().toLowerCase() === normalizedSlug ||
+              p.name.trim().toLowerCase() === titleHint
+          ) || null;
+      }
       if (shpProduct) {
         setProduct(shpProduct);
-        setSelectedVariant(shpProduct.shopify_variants?.[0] || null);
+        setSelectedVariant(
+          shpProduct.shopify_variants?.find((v) => v.availableForSale) ||
+            shpProduct.shopify_variants?.[0] ||
+            null
+        );
         setRelated(
           (shopifyProducts || [])
-            .filter((p) => p.category_slug === shpProduct.category_slug && p.id !== shpProduct.id)
+            .filter((p) => p.category_slug === shpProduct!.category_slug && p.id !== shpProduct!.id)
             .slice(0, 4)
         );
         setReviews(getStaticProductDetail(slug).reviews);

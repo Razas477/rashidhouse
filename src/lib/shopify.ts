@@ -116,6 +116,42 @@ export function isSafeHttpsUrl(url: string | null | undefined): boolean {
   }
 }
 
+const SHOPIFY_VARIANT_GID_RE = /^gid:\/\/shopify\/ProductVariant\/\d+$/;
+let lastShopifyError: string | null = null;
+
+export function getLastShopifyError(): string | null {
+  return lastShopifyError;
+}
+
+function normalizeMatchText(value: string | null | undefined): string {
+  return String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}
+
+function isValidVariantGid(id: string | null | undefined): id is string {
+  return typeof id === 'string' && SHOPIFY_VARIANT_GID_RE.test(id.trim());
+}
+
+function logShopifyDiagnostic(context: string, err: unknown): string {
+  const cfg = getShopifyClientConfig();
+  const rawMessage = err instanceof Error ? err.message : String(err);
+  // Strip any accidental token-like strings from diagnostic output
+  const safeMessage = rawMessage
+    .replace(/shpat_[A-Za-z0-9_-]+/gi, '[REDACTED_TOKEN]')
+    .replace(/[a-f0-9]{32,}/gi, (m) => (cfg.token && m === cfg.token ? '[REDACTED_TOKEN]' : m))
+    .slice(0, 300);
+  lastShopifyError = safeMessage;
+  console.warn('[Shopify Storefront]', {
+    context,
+    storeDomain: cfg.storeDomain || null,
+    apiVersion: cfg.apiVersion,
+    message: safeMessage,
+  });
+  return safeMessage;
+}
+
 async function storefrontGraphql<T = Record<string, unknown>>(
   query: string,
   variables: Record<string, unknown> = {}
@@ -137,7 +173,7 @@ async function storefrontGraphql<T = Record<string, unknown>>(
   );
   const json = (await resp.json().catch(() => null)) as {
     data?: T;
-    errors?: Array<{ message?: string }>;
+    errors?: Array<{ message?: string; extensions?: { code?: string } }>;
   } | null;
   if (!resp.ok || (json?.errors && json.errors.length > 0)) {
     const msg =
@@ -145,6 +181,7 @@ async function storefrontGraphql<T = Record<string, unknown>>(
       `Shopify Storefront request failed (${resp.status})`;
     throw new Error(msg);
   }
+  lastShopifyError = null;
   return (json?.data || {}) as T;
 }
 
@@ -201,7 +238,6 @@ const PRODUCT_FIELDS_FRAGMENT = `
           title
           sku
           availableForSale
-          quantityAvailable
           image { url }
           selectedOptions { name value }
           price { amount currencyCode }
@@ -211,6 +247,43 @@ const PRODUCT_FIELDS_FRAGMENT = `
     }
   }
 `;
+
+// Minimal fallback fragment without collections in case unauthenticated_read_collection_listings is unavailable
+const PRODUCT_FIELDS_MINIMAL_FRAGMENT = `
+  fragment ProductFields on Product {
+    id
+    title
+    handle
+    vendor
+    productType
+    description
+    tags
+    availableForSale
+    featuredImage { url }
+    images(first: 10) {
+      edges { node { url } }
+    }
+    variants(first: 25) {
+      edges {
+        node {
+          id
+          title
+          sku
+          availableForSale
+          image { url }
+          selectedOptions { name value }
+          price { amount currencyCode }
+          compareAtPrice { amount currencyCode }
+        }
+      }
+    }
+  }
+`;
+
+function isCollectionAccessError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return /collections|unauthenticated_read_collection_listings/i.test(msg);
+}
 
 function stableNumericId(gid: string, fallback: number): number {
   const match = gid.match(/(\d+)$/);
@@ -239,15 +312,15 @@ function mapShopifyProduct(
   node: ShopifyProductNode,
   idx: number,
   fallbackBySlug: Map<string, Product>,
-  fallbackBySku: Map<string, Product>
+  fallbackBySku: Map<string, Product>,
+  fallbackByTitle?: Map<string, Product>
 ): Product {
   const mappedVariants: ProductVariant[] = (node.variants?.edges || []).map(({ node: v }) => ({
     id: v.id,
     title: v.title,
     sku: v.sku || null,
     availableForSale: v.availableForSale,
-    quantityAvailable:
-      typeof v.quantityAvailable === 'number' ? v.quantityAvailable : null,
+    quantityAvailable: null,
     price: Math.round(Number(v.price?.amount || 0)),
     compareAtPrice: v.compareAtPrice?.amount
       ? Math.round(Number(v.compareAtPrice.amount))
@@ -256,11 +329,15 @@ function mapShopifyProduct(
     imageUrl: v.image?.url || null,
   }));
 
-  const primaryVariant = mappedVariants[0];
+  const primaryVariant = mappedVariants.find((v) => v.availableForSale) || mappedVariants[0];
   const sku = String(primaryVariant?.sku || '').trim();
   const matched =
-    fallbackBySlug.get(node.handle.toLowerCase()) ||
-    (sku ? fallbackBySku.get(sku.toLowerCase()) : undefined);
+    fallbackBySlug.get(normalizeMatchText(node.handle)) ||
+    (sku ? fallbackBySku.get(normalizeMatchText(sku)) : undefined) ||
+    mappedVariants
+      .map((v) => (v.sku ? fallbackBySku.get(normalizeMatchText(v.sku)) : undefined))
+      .find(Boolean) ||
+    fallbackByTitle?.get(normalizeMatchText(node.title));
 
   const collectionHandles = (node.collections?.edges || []).map((e) =>
     e.node.handle.toLowerCase()
@@ -290,16 +367,9 @@ function mapShopifyProduct(
       : matched?.images?.map((i) => i.image_url) ||
         (node.featuredImage?.url ? [node.featuredImage.url] : []);
 
-  const qtyTotal = mappedVariants.reduce(
-    (sum, v) => sum + (typeof v.quantityAvailable === 'number' ? Math.max(0, v.quantityAvailable) : 0),
-    0
-  );
-  const hasRealQty = mappedVariants.some((v) => typeof v.quantityAvailable === 'number');
-  const stock = !node.availableForSale
-    ? 0
-    : hasRealQty
-      ? qtyTotal
-      : matched?.stock || 15;
+  const anyVariantAvailable = mappedVariants.some((v) => v.availableForSale);
+  const isAvailable = Boolean(node.availableForSale && (mappedVariants.length === 0 || anyVariantAvailable));
+  const stock = isAvailable ? matched?.stock || 15 : 0;
 
   return {
     id: matched?.id ?? stableNumericId(node.id, 1000 + idx),
@@ -347,11 +417,38 @@ function mapShopifyProduct(
   };
 }
 
+function buildFallbackMaps(fallbackCatalog: Product[]) {
+  const fallbackBySlug = new Map(fallbackCatalog.map((p) => [normalizeMatchText(p.slug), p]));
+  const fallbackBySku = new Map(
+    fallbackCatalog
+      .filter((p) => Boolean(p.sku && p.sku.trim()))
+      .map((p) => [normalizeMatchText(p.sku), p])
+  );
+  const fallbackByTitle = new Map(fallbackCatalog.map((p) => [normalizeMatchText(p.name), p]));
+  return { fallbackBySlug, fallbackBySku, fallbackByTitle };
+}
+
+async function queryWithFragmentFallback<T>(
+  buildQuery: (fragment: string) => string,
+  variables: Record<string, unknown>,
+  context: string
+): Promise<T> {
+  try {
+    return await storefrontGraphql<T>(buildQuery(PRODUCT_FIELDS_FRAGMENT), variables);
+  } catch (err) {
+    if (isCollectionAccessError(err)) {
+      logShopifyDiagnostic(`${context} (retrying without collections field)`, err);
+      return await storefrontGraphql<T>(buildQuery(PRODUCT_FIELDS_MINIMAL_FRAGMENT), variables);
+    }
+    throw err;
+  }
+}
+
 export async function fetchShopifyProducts(fallbackCatalog: Product[] = []): Promise<Product[] | null> {
   if (!isShopifyStorefrontConfigured()) return null;
 
-  const query = `
-    ${PRODUCT_FIELDS_FRAGMENT}
+  const buildQuery = (fragment: string) => `
+    ${fragment}
     query StorefrontCatalog($first: Int!, $after: String) {
       products(first: $first, after: $after) {
         pageInfo {
@@ -376,7 +473,7 @@ export async function fetchShopifyProducts(fallbackCatalog: Product[] = []): Pro
           pageInfo?: { hasNextPage: boolean; endCursor: string | null };
           edges: Array<{ node: ShopifyProductNode }>;
         };
-      } = await storefrontGraphql(query, { first: 80, after: cursor });
+      } = await queryWithFragmentFallback(buildQuery, { first: 80, after: cursor }, 'fetchShopifyProducts');
       const edges = data.products?.edges || [];
       for (const e of edges) allNodes.push(e.node);
       if (!data.products?.pageInfo?.hasNextPage || !data.products.pageInfo.endCursor) {
@@ -387,13 +484,12 @@ export async function fetchShopifyProducts(fallbackCatalog: Product[] = []): Pro
 
     if (allNodes.length === 0) return null;
 
-    const fallbackBySlug = new Map(fallbackCatalog.map((p) => [p.slug.toLowerCase(), p]));
-    const fallbackBySku = new Map(fallbackCatalog.map((p) => [p.sku.toLowerCase(), p]));
-
+    const { fallbackBySlug, fallbackBySku, fallbackByTitle } = buildFallbackMaps(fallbackCatalog);
     return allNodes.map((node, idx) =>
-      mapShopifyProduct(node, idx, fallbackBySlug, fallbackBySku)
+      mapShopifyProduct(node, idx, fallbackBySlug, fallbackBySku, fallbackByTitle)
     );
-  } catch {
+  } catch (err) {
+    logShopifyDiagnostic('fetchShopifyProducts', err);
     return null;
   }
 }
@@ -446,7 +542,8 @@ export async function fetchShopifyCollections(fallbackCategories: Category[] = [
         display_order: matched?.display_order ?? idx + 1,
       };
     });
-  } catch {
+  } catch (err) {
+    logShopifyDiagnostic('fetchShopifyCollections', err);
     return null;
   }
 }
@@ -456,8 +553,10 @@ export async function fetchShopifyProductByHandle(
   fallbackCatalog: Product[] = []
 ): Promise<Product | null> {
   if (!isShopifyStorefrontConfigured()) return null;
-  const query = `
-    ${PRODUCT_FIELDS_FRAGMENT}
+  const cleanHandle = handle.trim().toLowerCase();
+  if (!cleanHandle) return null;
+  const buildQuery = (fragment: string) => `
+    ${fragment}
     query ProductByHandle($handle: String!) {
       product(handle: $handle) {
         ...ProductFields
@@ -465,14 +564,16 @@ export async function fetchShopifyProductByHandle(
     }
   `;
   try {
-    const data = await storefrontGraphql<{ product?: ShopifyProductNode | null }>(query, {
-      handle: handle.trim().toLowerCase(),
-    });
+    const data = await queryWithFragmentFallback<{ product?: ShopifyProductNode | null }>(
+      buildQuery,
+      { handle: cleanHandle },
+      'fetchShopifyProductByHandle'
+    );
     if (!data.product) return null;
-    const fallbackBySlug = new Map(fallbackCatalog.map((p) => [p.slug.toLowerCase(), p]));
-    const fallbackBySku = new Map(fallbackCatalog.map((p) => [p.sku.toLowerCase(), p]));
-    return mapShopifyProduct(data.product, 0, fallbackBySlug, fallbackBySku);
-  } catch {
+    const { fallbackBySlug, fallbackBySku, fallbackByTitle } = buildFallbackMaps(fallbackCatalog);
+    return mapShopifyProduct(data.product, 0, fallbackBySlug, fallbackBySku, fallbackByTitle);
+  } catch (err) {
+    logShopifyDiagnostic('fetchShopifyProductByHandle', err);
     return null;
   }
 }
@@ -484,8 +585,8 @@ export async function searchShopifyProducts(
   if (!isShopifyStorefrontConfigured()) return [];
   const trimmed = searchText.trim();
   if (!trimmed) return [];
-  const query = `
-    ${PRODUCT_FIELDS_FRAGMENT}
+  const buildQuery = (fragment: string) => `
+    ${fragment}
     query SearchProducts($q: String!) {
       products(first: 20, query: $q) {
         edges {
@@ -497,15 +598,15 @@ export async function searchShopifyProducts(
     }
   `;
   try {
-    const data = await storefrontGraphql<{
+    const data = await queryWithFragmentFallback<{
       products?: { edges: Array<{ node: ShopifyProductNode }> };
-    }>(query, { q: trimmed });
-    const fallbackBySlug = new Map(fallbackCatalog.map((p) => [p.slug.toLowerCase(), p]));
-    const fallbackBySku = new Map(fallbackCatalog.map((p) => [p.sku.toLowerCase(), p]));
+    }>(buildQuery, { q: trimmed }, 'searchShopifyProducts');
+    const { fallbackBySlug, fallbackBySku, fallbackByTitle } = buildFallbackMaps(fallbackCatalog);
     return (data.products?.edges || []).map((e, idx) =>
-      mapShopifyProduct(e.node, idx, fallbackBySlug, fallbackBySku)
+      mapShopifyProduct(e.node, idx, fallbackBySlug, fallbackBySku, fallbackByTitle)
     );
-  } catch {
+  } catch (err) {
+    logShopifyDiagnostic('searchShopifyProducts', err);
     return [];
   }
 }
@@ -703,7 +804,8 @@ export async function fetchShopifyCart(catalog: Product[] = [], shippingFee = 0)
       };
     }
     return mapShopifyCart(data.cart, catalog, shippingFee);
-  } catch {
+  } catch (err) {
+    logShopifyDiagnostic('fetchShopifyCart', err);
     return null;
   }
 }
@@ -769,6 +871,79 @@ export async function addShopifyCartLine(
   return mapShopifyCart(updated, catalog, shippingFee);
 }
 
+function pickAvailableVariantId(
+  prod: Product,
+  preferredSku?: string
+): { variantId: string | null; unavailable: boolean } {
+  const variants = (prod.shopify_variants || []).filter((v) => isValidVariantGid(v.id));
+  if (variants.length > 0) {
+    if (preferredSku) {
+      const skuKey = normalizeMatchText(preferredSku);
+      const exactSkuVariant = variants.find(
+        (v) => v.sku && normalizeMatchText(v.sku) === skuKey
+      );
+      if (exactSkuVariant) {
+        return exactSkuVariant.availableForSale
+          ? { variantId: exactSkuVariant.id, unavailable: false }
+          : { variantId: null, unavailable: true };
+      }
+    }
+    const available = variants.find((v) => v.availableForSale);
+    if (available) return { variantId: available.id, unavailable: false };
+    return { variantId: null, unavailable: true };
+  }
+  if (isValidVariantGid(prod.shopify_variant_id)) {
+    return prod.shopify_available === false
+      ? { variantId: null, unavailable: true }
+      : { variantId: prod.shopify_variant_id, unavailable: false };
+  }
+  return { variantId: null, unavailable: false };
+}
+
+function findExactShopifyProductMatch(
+  item: { slug?: string; name?: string; sku?: string },
+  candidates: Product[]
+): Product | null {
+  const realShopifyCandidates = candidates.filter(
+    (p) =>
+      Boolean(p.shopify_product_id) ||
+      isValidVariantGid(p.shopify_variant_id) ||
+      (p.shopify_variants || []).some((v) => isValidVariantGid(v.id))
+  );
+  if (realShopifyCandidates.length === 0) return null;
+
+  const targetHandle = normalizeMatchText(item.slug);
+  const targetSku = normalizeMatchText(item.sku);
+  const targetTitle = normalizeMatchText(item.name);
+
+  if (targetHandle) {
+    const byHandle = realShopifyCandidates.find(
+      (p) =>
+        normalizeMatchText(p.shopify_handle) === targetHandle ||
+        normalizeMatchText(p.slug) === targetHandle
+    );
+    if (byHandle) return byHandle;
+  }
+
+  if (targetSku) {
+    const bySku = realShopifyCandidates.find(
+      (p) =>
+        normalizeMatchText(p.sku) === targetSku ||
+        (p.shopify_variants || []).some((v) => normalizeMatchText(v.sku) === targetSku)
+    );
+    if (bySku) return bySku;
+  }
+
+  if (targetTitle) {
+    const byTitle = realShopifyCandidates.find(
+      (p) => normalizeMatchText(p.name) === targetTitle
+    );
+    if (byTitle) return byTitle;
+  }
+
+  return null;
+}
+
 export async function createShopifyCheckoutFromCartItems(
   items: CartItem[],
   catalog: Product[] = [],
@@ -786,42 +961,155 @@ export async function createShopifyCheckoutFromCartItems(
 
   const lines: Array<{ merchandiseId: string; quantity: number }> = [];
   const missingProducts: string[] = [];
+  const unavailableProducts: string[] = [];
+  let lookupErrorDetail: string | null = null;
+  let liveCatalogPromise: Promise<Product[] | null> | null = null;
+  let liveCatalogCount: number | null = null;
+
+  const catalogHasRealShopifyProducts = catalog.some(
+    (p) =>
+      Boolean(p.shopify_product_id) ||
+      isValidVariantGid(p.shopify_variant_id) ||
+      (p.shopify_variants || []).some((v) => isValidVariantGid(v.id))
+  );
+
+  const loadLiveCatalogOnce = async (): Promise<Product[] | null> => {
+    if (!liveCatalogPromise) {
+      liveCatalogPromise = fetchShopifyProducts(catalog).then((res) => {
+        liveCatalogCount = res ? res.length : 0;
+        if (!res && lastShopifyError) {
+          lookupErrorDetail = lookupErrorDetail || lastShopifyError;
+        }
+        return res;
+      });
+    }
+    return liveCatalogPromise;
+  };
 
   for (const item of items) {
-    let variantId =
-      item.shopify_variant_id && /^gid:\/\/shopify\/ProductVariant\/\d+$/.test(item.shopify_variant_id)
-        ? item.shopify_variant_id
-        : undefined;
+    // Only trust an existing variant ID if it is a genuine Shopify ProductVariant GID.
+    let variantId: string | null = isValidVariantGid(item.shopify_variant_id)
+      ? item.shopify_variant_id
+      : null;
 
+    // Look up SKU from local catalog metadata if the cart item doesn't carry one (never use local numeric IDs as Shopify IDs).
+    const localMeta = catalog.find(
+      (p) =>
+        (item.slug && normalizeMatchText(p.slug) === normalizeMatchText(item.slug)) ||
+        (item.name && normalizeMatchText(p.name) === normalizeMatchText(item.name)) ||
+        p.id === item.product_id
+    );
+    const preferredSku = localMeta?.sku || undefined;
+
+    // 1. Match against real Shopify products already loaded in catalog (handle -> SKU -> exact title)
     if (!variantId) {
-      const localMatch = catalog.find(
-        (p) =>
-          p.id === item.product_id ||
-          p.slug.toLowerCase() === String(item.slug || '').toLowerCase()
+      const matchedInCatalog = findExactShopifyProductMatch(
+        { slug: item.slug, name: item.name, sku: preferredSku },
+        catalog
       );
-      if (localMatch?.shopify_variant_id) {
-        variantId = localMatch.shopify_variant_id;
+      if (matchedInCatalog) {
+        const picked = pickAvailableVariantId(matchedInCatalog, preferredSku);
+        if (picked.unavailable) {
+          unavailableProducts.push(item.name || item.slug);
+          continue;
+        }
+        variantId = picked.variantId;
       }
     }
 
+    // 2. Exact handle lookup via Storefront API
     if (!variantId && item.slug) {
-      const liveProd = await fetchShopifyProductByHandle(item.slug, catalog);
-      const availVariant =
-        liveProd?.shopify_variants?.find((v) => v.availableForSale) ||
-        liveProd?.shopify_variants?.[0];
-      variantId = availVariant?.id || liveProd?.shopify_variant_id;
+      const liveByHandle = await fetchShopifyProductByHandle(item.slug, catalog);
+      if (!liveByHandle && lastShopifyError) {
+        lookupErrorDetail = lookupErrorDetail || lastShopifyError;
+      }
+      if (liveByHandle) {
+        const picked = pickAvailableVariantId(liveByHandle, preferredSku);
+        if (picked.unavailable) {
+          unavailableProducts.push(item.name || item.slug);
+          continue;
+        }
+        variantId = picked.variantId;
+      }
     }
 
-    if (!variantId) {
+    // 3. Fallback: search Storefront API by exact title or SKU (plain and sku: syntax)
+    if (!variantId && (item.name || preferredSku)) {
+      const searchQueries = Array.from(
+        new Set(
+          [
+            item.name ? item.name.trim() : '',
+            preferredSku ? preferredSku.trim() : '',
+            preferredSku ? `sku:${preferredSku.trim()}` : '',
+          ].filter(Boolean)
+        )
+      );
+      for (const q of searchQueries) {
+        const candidates = await searchShopifyProducts(q, catalog);
+        if (candidates.length === 0 && lastShopifyError) {
+          lookupErrorDetail = lookupErrorDetail || lastShopifyError;
+        }
+        const matched = findExactShopifyProductMatch(
+          { slug: item.slug, name: item.name, sku: preferredSku },
+          candidates
+        );
+        if (matched) {
+          const picked = pickAvailableVariantId(matched, preferredSku);
+          if (picked.unavailable) {
+            unavailableProducts.push(item.name || item.slug);
+          } else {
+            variantId = picked.variantId;
+          }
+          break;
+        }
+      }
+    }
+
+    // 4. Final fallback: fetch the published Headless catalog once in case Storefront search index lagged
+    if (!variantId && !unavailableProducts.includes(item.name || item.slug) && !catalogHasRealShopifyProducts) {
+      const liveCatalog = await loadLiveCatalogOnce();
+      if (liveCatalog && liveCatalog.length > 0) {
+        const matched = findExactShopifyProductMatch(
+          { slug: item.slug, name: item.name, sku: preferredSku },
+          liveCatalog
+        );
+        if (matched) {
+          const picked = pickAvailableVariantId(matched, preferredSku);
+          if (picked.unavailable) {
+            unavailableProducts.push(item.name || item.slug);
+            continue;
+          }
+          variantId = picked.variantId;
+        }
+      }
+    }
+
+    if (unavailableProducts.includes(item.name || item.slug)) {
+      continue;
+    }
+
+    if (!variantId || !isValidVariantGid(variantId)) {
       missingProducts.push(item.name || item.slug);
       continue;
     }
     lines.push({ merchandiseId: variantId, quantity: Math.max(1, Math.round(item.quantity || 1)) });
   }
 
-  if (missingProducts.length > 0) {
+  // Never silently create an incomplete cart
+  if (unavailableProducts.length > 0) {
     throw new Error(
-      `The following item(s) could not be matched to a published Shopify product on your Headless sales channel: ${missingProducts.join(', ')}. Ensure they are imported and published to Headless in Shopify Admin.`
+      `The following item(s) are currently sold out in Shopify: ${unavailableProducts.join(', ')}. Please remove them from your bag or check back when restocked.`
+    );
+  }
+
+  if (missingProducts.length > 0) {
+    const countInfo =
+      liveCatalogCount !== null ? ` (${liveCatalogCount} published product(s) returned by Shopify)` : '';
+    const reasonSuffix = lookupErrorDetail
+      ? ` (Storefront API error: ${lookupErrorDetail})`
+      : `${countInfo} Ensure each product is Active, published to your Headless sales channel, and matches by handle, SKU, or title.`;
+    throw new Error(
+      `Could not match the following item(s) to a Shopify product variant: ${missingProducts.join(', ')}.${reasonSuffix}`
     );
   }
 
