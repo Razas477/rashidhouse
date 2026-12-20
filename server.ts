@@ -1481,7 +1481,7 @@ app.post('/api/shopify/sync-catalog', requireAnyAdmin, async (req, res) => {
     const cfg = getShopifyServerConfig();
     if (!cfg.adminConfigured) {
       res.status(400).json({
-        error: 'Shopify Admin API is not configured yet. Add SHOPIFY_STORE_DOMAIN and SHOPIFY_ADMIN_ACCESS_TOKEN first.',
+        error: 'Optional Express Admin API is not configured. Add SHOPIFY_STORE_DOMAIN and SHOPIFY_ADMIN_ACCESS_TOKEN on the server to use direct catalog sync.',
       });
       return;
     }
@@ -1492,30 +1492,82 @@ app.post('/api/shopify/sync-catalog', requireAnyAdmin, async (req, res) => {
         .prepare(
           `SELECT p.*, c.name as category_name, c.slug as category_slug
            FROM products p JOIN categories c ON c.id = p.category_id
+           WHERE p.is_sample = 0
            ORDER BY p.id ASC`
         )
         .all() as Record<string, unknown>[]
     ) as unknown as ExportableCatalogProduct[];
 
     const existingHandles = new Set<string>();
-    const existingRes = await shopifyAdminGraphql<{
-      products?: { edges: Array<{ node: { handle: string } }> };
-    }>(`query { products(first: 250) { edges { node { handle } } } }`);
-    for (const edge of existingRes.products?.edges || []) {
-      existingHandles.add(edge.node.handle);
+    const existingSkus = new Set<string>();
+    let cursor: string | null = null;
+    for (let page = 0; page < 4; page += 1) {
+      const existingRes: {
+        products?: {
+          pageInfo?: { hasNextPage: boolean; endCursor: string | null };
+          edges: Array<{
+            node: {
+              handle: string;
+              variants?: { edges: Array<{ node: { sku?: string | null } }> };
+            };
+          }>;
+        };
+      } = await shopifyAdminGraphql(
+        `query ExistingProducts($after: String) {
+          products(first: 250, after: $after) {
+            pageInfo { hasNextPage endCursor }
+            edges {
+              node {
+                handle
+                variants(first: 10) { edges { node { sku } } }
+              }
+            }
+          }
+        }`,
+        { after: cursor }
+      );
+      for (const edge of existingRes.products?.edges || []) {
+        existingHandles.add(edge.node.handle.trim().toLowerCase());
+        for (const ve of edge.node.variants?.edges || []) {
+          const sku = String(ve.node.sku || '').trim().toLowerCase();
+          if (sku) existingSkus.add(sku);
+        }
+      }
+      if (!existingRes.products?.pageInfo?.hasNextPage || !existingRes.products.pageInfo.endCursor) {
+        break;
+      }
+      cursor = existingRes.products.pageInfo.endCursor;
     }
 
+    const seenLocalHandles = new Set<string>();
+    const seenLocalSkus = new Set<string>();
     let created = 0;
     let skipped = 0;
     const errors: Array<{ name: string; error: string }> = [];
 
     for (const p of localRows) {
-      if (existingHandles.has(p.slug)) {
+      if (Number(p.is_sample || 0) === 1) {
         skipped += 1;
         continue;
       }
-      const images = (p.images || [])
-        .map((img) => toAbsoluteAsset(origin, img.image_url))
+      const handle = String(p.slug || '').trim().toLowerCase();
+      const sku = String(p.sku || '').trim().toLowerCase();
+      if (
+        !handle ||
+        seenLocalHandles.has(handle) ||
+        (sku && seenLocalSkus.has(sku)) ||
+        existingHandles.has(handle) ||
+        (sku && existingSkus.has(sku))
+      ) {
+        skipped += 1;
+        continue;
+      }
+      seenLocalHandles.add(handle);
+      if (sku) seenLocalSkus.add(sku);
+
+      const images = Array.from(
+        new Set((p.images || []).map((img) => toAbsoluteAsset(origin, img.image_url)))
+      )
         .filter((u) => /^https?:\/\//i.test(u) && !u.includes('localhost') && !u.includes('127.0.0.1'))
         .map((src) => ({ src, alt: p.name }));
 
@@ -1529,7 +1581,7 @@ app.post('/api/shopify/sync-catalog', requireAnyAdmin, async (req, res) => {
           body: {
             product: {
               title: p.name,
-              handle: p.slug,
+              handle,
               body_html: `<p>${escHtml(p.description || p.short_description || p.name)}</p>`,
               vendor: p.brand || 'House of Rashid',
               product_type: p.category_name,
@@ -1549,6 +1601,8 @@ app.post('/api/shopify/sync-catalog', requireAnyAdmin, async (req, res) => {
             },
           },
         });
+        existingHandles.add(handle);
+        if (sku) existingSkus.add(sku);
         created += 1;
       } catch (err) {
         errors.push({
@@ -1577,6 +1631,7 @@ app.get('/api/shopify/export-csv', requireAnyAdmin, (req, res) => {
       .prepare(
         `SELECT p.*, c.name as category_name, c.slug as category_slug
          FROM products p JOIN categories c ON c.id = p.category_id
+         WHERE p.is_sample = 0
          ORDER BY p.category_id ASC, p.id ASC`
       )
       .all() as Record<string, unknown>[]

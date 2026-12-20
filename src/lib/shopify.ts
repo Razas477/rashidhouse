@@ -4,6 +4,20 @@ const MYSHOPIFY_RE = /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i;
 const API_VERSION_RE = /^\d{4}-\d{2}$/;
 const CART_STORAGE_KEY = 'hr_shopify_cart_id_v1';
 
+export const SHOPIFY_API_VERSION_DEFAULT = '2026-10';
+
+export interface ShopifyCustomerAccountDiscovery {
+  openidConfigurationUrl: string;
+  customerAccountApiUrl: string;
+}
+
+export interface ShopifyDiscoveredEndpoints {
+  authorizationEndpoint: string | null;
+  tokenEndpoint: string | null;
+  endSessionEndpoint: string | null;
+  graphqlApiUrl: string | null;
+}
+
 export function getShopifyClientConfig() {
   const rawDomain = String(import.meta.env.VITE_SHOPIFY_STORE_DOMAIN || '')
     .trim()
@@ -16,8 +30,10 @@ export function getShopifyClientConfig() {
       import.meta.env.VITE_SHOPIFY_STOREFRONT_TOKEN ||
       ''
   ).trim();
-  const rawVer = String(import.meta.env.VITE_SHOPIFY_API_VERSION || '2025-01').trim();
-  const apiVersion = API_VERSION_RE.test(rawVer) ? rawVer : '2025-01';
+  const rawVer = String(
+    import.meta.env.VITE_SHOPIFY_API_VERSION || SHOPIFY_API_VERSION_DEFAULT
+  ).trim();
+  const apiVersion = API_VERSION_RE.test(rawVer) ? rawVer : SHOPIFY_API_VERSION_DEFAULT;
   const rawAccountUrl = String(import.meta.env.VITE_SHOPIFY_CUSTOMER_ACCOUNT_URL || '').trim();
   const customerAccountUrl = isSafeHttpsUrl(rawAccountUrl)
     ? rawAccountUrl
@@ -25,6 +41,59 @@ export function getShopifyClientConfig() {
       ? `https://${storeDomain}/account`
       : '';
   return { storeDomain, token, apiVersion, customerAccountUrl };
+}
+
+export function getShopifyCustomerAccountDiscoveryUrls(): ShopifyCustomerAccountDiscovery | null {
+  const cfg = getShopifyClientConfig();
+  if (!cfg.storeDomain) return null;
+  return {
+    openidConfigurationUrl: `https://${cfg.storeDomain}/.well-known/openid-configuration`,
+    customerAccountApiUrl: `https://${cfg.storeDomain}/.well-known/customer-account-api`,
+  };
+}
+
+export async function fetchShopifyCustomerAccountDiscovery(): Promise<ShopifyDiscoveredEndpoints | null> {
+  const urls = getShopifyCustomerAccountDiscoveryUrls();
+  if (!urls) return null;
+  try {
+    const [oidcResp, apiResp] = await Promise.all([
+      fetch(urls.openidConfigurationUrl, { headers: { Accept: 'application/json' } }),
+      fetch(urls.customerAccountApiUrl, { headers: { Accept: 'application/json' } }),
+    ]);
+    const oidc = oidcResp.ok
+      ? ((await oidcResp.json().catch(() => null)) as Record<string, unknown> | null)
+      : null;
+    const apiCfg = apiResp.ok
+      ? ((await apiResp.json().catch(() => null)) as Record<string, unknown> | null)
+      : null;
+
+    const authEndpoint =
+      typeof oidc?.authorization_endpoint === 'string' && isSafeHttpsUrl(oidc.authorization_endpoint)
+        ? oidc.authorization_endpoint
+        : null;
+    const tokenEndpoint =
+      typeof oidc?.token_endpoint === 'string' && isSafeHttpsUrl(oidc.token_endpoint)
+        ? oidc.token_endpoint
+        : null;
+    const endSessionEndpoint =
+      typeof oidc?.end_session_endpoint === 'string' && isSafeHttpsUrl(oidc.end_session_endpoint)
+        ? oidc.end_session_endpoint
+        : null;
+    const graphqlApiUrl =
+      typeof apiCfg?.graphql_api === 'string' && isSafeHttpsUrl(apiCfg.graphql_api)
+        ? apiCfg.graphql_api
+        : null;
+
+    if (!authEndpoint && !graphqlApiUrl) return null;
+    return {
+      authorizationEndpoint: authEndpoint,
+      tokenEndpoint,
+      endSessionEndpoint,
+      graphqlApiUrl,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export function getShopifyCustomerAccountUrl(): string | null {
@@ -788,6 +857,36 @@ function escapeCsvCell(value: unknown): string {
   return `"${str.replace(/"/g, '""')}"`;
 }
 
+export function filterShopifyExportableProducts(products: Product[]): {
+  products: Product[];
+  skippedSample: number;
+  skippedDuplicate: number;
+} {
+  const seenHandles = new Set<string>();
+  const seenSkus = new Set<string>();
+  const filtered: Product[] = [];
+  let skippedSample = 0;
+  let skippedDuplicate = 0;
+
+  for (const p of products) {
+    if (Number(p.is_sample || 0) === 1) {
+      skippedSample += 1;
+      continue;
+    }
+    const handle = String(p.slug || '').trim().toLowerCase();
+    const sku = String(p.sku || '').trim().toLowerCase();
+    if (!handle || seenHandles.has(handle) || (sku && seenSkus.has(sku))) {
+      skippedDuplicate += 1;
+      continue;
+    }
+    seenHandles.add(handle);
+    if (sku) seenSkus.add(sku);
+    filtered.push(p);
+  }
+
+  return { products: filtered, skippedSample, skippedDuplicate };
+}
+
 export function buildShopifyCsvFromCatalog(
   products: Product[],
   origin = 'https://houseofrashid.store'
@@ -819,10 +918,11 @@ export function buildShopifyCsvFromCatalog(
     'Status',
   ];
 
+  const { products: exportableProducts } = filterShopifyExportableProducts(products);
   const cleanOrigin = origin.replace(/\/+$/, '');
   const rows: string[] = [headers.map(escapeCsvCell).join(',')];
 
-  for (const p of products) {
+  for (const p of exportableProducts) {
     const tags = [p.category_name, p.sub_collection, p.gender, p.color, 'House of Rashid']
       .filter((t) => Boolean(t && String(t).trim()))
       .join(', ');
@@ -845,19 +945,25 @@ export function buildShopifyCsvFromCatalog(
             ? 350
             : 450;
 
-    const images =
+    const rawImages =
       p.images && p.images.length > 0
         ? p.images.map((i) => i.image_url)
         : [p.primary_image];
+    const uniqueImages = Array.from(
+      new Set(rawImages.map((u) => String(u || '').trim()).filter(Boolean))
+    );
+    const images = uniqueImages.length > 0 ? uniqueImages : [''];
 
     images.forEach((rawUrl, idx) => {
-      const absUrl = /^https?:\/\//i.test(rawUrl)
-        ? rawUrl
-        : `${cleanOrigin}${rawUrl.startsWith('/') ? '' : '/'}${rawUrl}`;
+      const absUrl = rawUrl
+        ? /^https?:\/\//i.test(rawUrl)
+          ? rawUrl
+          : `${cleanOrigin}${rawUrl.startsWith('/') ? '' : '/'}${rawUrl}`
+        : '';
       if (idx === 0) {
         rows.push(
           [
-            p.slug,
+            p.slug.trim().toLowerCase(),
             p.name,
             bodyHtml,
             p.brand || 'House of Rashid',
@@ -885,10 +991,10 @@ export function buildShopifyCsvFromCatalog(
             .map(escapeCsvCell)
             .join(',')
         );
-      } else {
+      } else if (absUrl) {
         rows.push(
           [
-            p.slug,
+            p.slug.trim().toLowerCase(),
             '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '',
             absUrl,
             idx + 1,
@@ -905,14 +1011,19 @@ export function buildShopifyCsvFromCatalog(
   return rows.join('\r\n');
 }
 
-export function triggerShopifyCsvDownload(products: Product[]) {
+export function triggerShopifyCsvDownload(products: Product[]): {
+  exportedCount: number;
+  skippedSample: number;
+  skippedDuplicate: number;
+} {
   const origin =
     typeof window !== 'undefined' &&
     !window.location.hostname.includes('localhost') &&
     !window.location.hostname.includes('127.0.0.1')
       ? window.location.origin
       : 'https://houseofrashid.store';
-  const csv = buildShopifyCsvFromCatalog(products, origin);
+  const summary = filterShopifyExportableProducts(products);
+  const csv = buildShopifyCsvFromCatalog(summary.products, origin);
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -922,4 +1033,9 @@ export function triggerShopifyCsvDownload(products: Product[]) {
   link.click();
   document.body.removeChild(link);
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return {
+    exportedCount: summary.products.length,
+    skippedSample: summary.skippedSample,
+    skippedDuplicate: summary.skippedDuplicate,
+  };
 }

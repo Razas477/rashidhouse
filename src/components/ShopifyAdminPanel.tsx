@@ -12,7 +12,12 @@ import {
 } from 'lucide-react';
 import type { Product } from '../types';
 import { formatPKR, getAdminToken } from '../lib/api';
-import { isShopifyStorefrontConfigured, triggerShopifyCsvDownload } from '../lib/shopify';
+import {
+  filterShopifyExportableProducts,
+  isShopifyStorefrontConfigured,
+  SHOPIFY_API_VERSION_DEFAULT,
+  triggerShopifyCsvDownload,
+} from '../lib/shopify';
 
 interface ShopifyStatus {
   storefrontConfigured: boolean;
@@ -166,7 +171,7 @@ export function ShopifyAdminPanel({ firebaseUser, catalogProducts }: ShopifyAdmi
               adminConfigured: false,
               webhookConfigured: false,
               storeDomain: null,
-              apiVersion: '2025-01',
+              apiVersion: SHOPIFY_API_VERSION_DEFAULT,
               primaryDomain: 'houseofrashid.store',
             },
           });
@@ -308,6 +313,19 @@ export function ShopifyAdminPanel({ firebaseUser, catalogProducts }: ShopifyAdmi
   const customers = (overview?.data?.customers?.edges || []).map((e) => e.node);
   const discounts = (overview?.data?.codeDiscountNodes?.edges || []).map((e) => e.node);
   const shopDomain = overview?.data?.shop?.myshopifyDomain || overview?.status.storeDomain;
+  const exportableSummary = filterShopifyExportableProducts(catalogProducts);
+
+  function handleDownloadCleanCsv() {
+    const res = triggerShopifyCsvDownload(catalogProducts);
+    const notes: string[] = [];
+    if (res.skippedSample > 0) notes.push(`${res.skippedSample} demo skipped`);
+    if (res.skippedDuplicate > 0) notes.push(`${res.skippedDuplicate} duplicate skipped`);
+    setNotice(
+      `Exported ${res.exportedCount} clean catalog products${
+        notes.length > 0 ? ` (${notes.join(', ')})` : ''
+      }. When re-importing in Shopify Admin, enable "Overwrite products with matching handles".`
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -327,11 +345,11 @@ export function ShopifyAdminPanel({ firebaseUser, catalogProducts }: ShopifyAdmi
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => triggerShopifyCsvDownload(catalogProducts)}
+              onClick={handleDownloadCleanCsv}
               className="px-4 py-2 bg-[#C49A59] text-[#130D0A] text-xs font-semibold uppercase tracking-wider inline-flex items-center gap-1.5 hover:bg-[#DFBA7C]"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Download Products CSV ({catalogProducts.length})</span>
+              <span>Download Products CSV ({exportableSummary.products.length})</span>
             </button>
             <button
               type="button"
@@ -380,11 +398,11 @@ export function ShopifyAdminPanel({ firebaseUser, catalogProducts }: ShopifyAdmi
               <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
             )}
             <div>
-              <p className="font-semibold uppercase tracking-wider">Admin API (Orders &amp; Tracking)</p>
+              <p className="font-semibold uppercase tracking-wider">Admin API (Optional Server Sync)</p>
               <p className="text-[#130D0A]/65">
                 {overview?.configured
                   ? `Connected to ${shopDomain}`
-                  : 'Pending SHOPIFY_ADMIN_ACCESS_TOKEN'}
+                  : 'Optional — Express server only'}
               </p>
             </div>
           </div>
@@ -395,11 +413,11 @@ export function ShopifyAdminPanel({ firebaseUser, catalogProducts }: ShopifyAdmi
               <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
             )}
             <div>
-              <p className="font-semibold uppercase tracking-wider">Order Webhooks (HMAC Verified)</p>
+              <p className="font-semibold uppercase tracking-wider">Order Webhooks (Optional HMAC)</p>
               <p className="text-[#130D0A]/65">
                 {overview?.status.webhookConfigured
                   ? 'Secret configured'
-                  : 'Pending SHOPIFY_WEBHOOK_SECRET'}
+                  : 'Optional — Express server only'}
               </p>
             </div>
           </div>
@@ -429,23 +447,28 @@ export function ShopifyAdminPanel({ firebaseUser, catalogProducts }: ShopifyAdmi
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             <div className="bg-white/5 border border-white/10 p-4 space-y-1.5 font-mono">
               <p className="text-[#C49A59] font-sans font-semibold uppercase tracking-wider mb-1">
-                Frontend (Public Storefront API)
+                Required on Vercel (Public Storefront API)
               </p>
               <p>VITE_SHOPIFY_STORE_DOMAIN=your-store.myshopify.com</p>
-              <p>VITE_SHOPIFY_STOREFRONT_ACCESS_TOKEN=...</p>
-              <p>VITE_SHOPIFY_API_VERSION=2025-01</p>
+              <p>VITE_SHOPIFY_STOREFRONT_ACCESS_TOKEN=&lt;public-storefront-token&gt;</p>
+              <p>VITE_SHOPIFY_API_VERSION={SHOPIFY_API_VERSION_DEFAULT}</p>
+              <p>VITE_SHOPIFY_CUSTOMER_ACCOUNT_URL=https://your-store.myshopify.com/account</p>
             </div>
             <div className="bg-white/5 border border-white/10 p-4 space-y-1.5 font-mono">
               <p className="text-[#C49A59] font-sans font-semibold uppercase tracking-wider mb-1">
-                Server Only (Secret Admin &amp; Webhooks)
+                Optional — Express Server Only (NEVER prefix with VITE_)
               </p>
-              <p>SHOPIFY_STORE_DOMAIN=yourstore.myshopify.com</p>
-              <p>SHOPIFY_ADMIN_ACCESS_TOKEN=shpat_...</p>
-              <p>SHOPIFY_WEBHOOK_SECRET=...</p>
+              <p>SHOPIFY_STORE_DOMAIN=your-store.myshopify.com</p>
+              <p>SHOPIFY_API_VERSION={SHOPIFY_API_VERSION_DEFAULT}</p>
+              <p>SHOPIFY_ADMIN_ACCESS_TOKEN=&lt;optional-server-only-token&gt;</p>
+              <p>SHOPIFY_WEBHOOK_SECRET=&lt;optional-webhook-secret&gt;</p>
             </div>
           </div>
           <p className="text-xs text-[#F7F0E6]/70">
-            Tip: Click <strong>Download Products CSV</strong> above to import all {catalogProducts.length} House of Rashid products (Perfumes, Watches, Bags, Decor) directly into Shopify Admin → Products → Import.
+            Customer Account API discovery uses <code className="text-[#C49A59]">/.well-known/openid-configuration</code> and <code className="text-[#C49A59]">/.well-known/customer-account-api</code> on your Shopify store domain.
+          </p>
+          <p className="text-xs text-[#F7F0E6]/70">
+            Tip: Click <strong>Download Products CSV</strong> above to export {exportableSummary.products.length} clean House of Rashid products (demo entries and duplicate handles/SKUs are excluded automatically) for Shopify Admin → Products → Import.
           </p>
         </div>
       )}

@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 
 const MYSHOPIFY_DOMAIN_RE = /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i;
 const API_VERSION_RE = /^\d{4}-\d{2}$/;
-const DEFAULT_API_VERSION = '2025-01';
+const DEFAULT_API_VERSION = '2026-10';
 
 export interface ShopifyServerConfig {
   storeDomain: string;
@@ -201,6 +201,7 @@ export interface ExportableCatalogProduct {
   scent_notes?: string;
   short_description?: string;
   description?: string;
+  is_sample?: number;
   images: Array<{ image_url: string }>;
 }
 
@@ -252,8 +253,17 @@ export function generateShopifyProductsCsv(
   ];
 
   const rows: string[] = [headers.map(escapeCsvCell).join(',')];
+  const seenHandles = new Set<string>();
+  const seenSkus = new Set<string>();
 
   for (const p of products) {
+    if (Number(p.is_sample || 0) === 1) continue;
+    const handle = String(p.slug || '').trim().toLowerCase();
+    const sku = String(p.sku || '').trim().toLowerCase();
+    if (!handle || seenHandles.has(handle) || (sku && seenSkus.has(sku))) continue;
+    seenHandles.add(handle);
+    if (sku) seenSkus.add(sku);
+
     const tags = [p.category_name, p.sub_collection, p.gender, p.color, 'House of Rashid']
       .filter((t) => Boolean(t && String(t).trim()))
       .join(', ');
@@ -277,14 +287,17 @@ export function generateShopifyProductsCsv(
             ? 350
             : 450;
 
-    const images = p.images && p.images.length > 0 ? p.images : [{ image_url: '' }];
+    const uniqueImgUrls = Array.from(
+      new Set((p.images || []).map((i) => String(i.image_url || '').trim()).filter(Boolean))
+    );
+    const images = uniqueImgUrls.length > 0 ? uniqueImgUrls : [''];
 
-    images.forEach((img, idx) => {
-      const absImg = resolveAbsoluteImageUrl(origin, img.image_url);
+    images.forEach((rawImg, idx) => {
+      const absImg = resolveAbsoluteImageUrl(origin, rawImg);
       if (idx === 0) {
         rows.push(
           [
-            p.slug,
+            handle,
             p.name,
             bodyHtml,
             p.brand || 'House of Rashid',
@@ -315,7 +328,7 @@ export function generateShopifyProductsCsv(
       } else if (absImg) {
         rows.push(
           [
-            p.slug,
+            handle,
             '',
             '',
             '',
@@ -527,8 +540,8 @@ export async function createShopifyFulfillmentWithTracking(params: {
       : `https://www.tcsexpress.com/track/${encodeURIComponent(cleanCn)}`;
 
   const mutation = `
-    mutation CreateFulfillment($fulfillment: FulfillmentV2Input!) {
-      fulfillmentCreateV2(fulfillment: $fulfillment) {
+    mutation CreateFulfillment($fulfillment: FulfillmentInput!) {
+      fulfillmentCreate(fulfillment: $fulfillment) {
         fulfillment {
           id
           status
@@ -547,7 +560,7 @@ export async function createShopifyFulfillmentWithTracking(params: {
   `;
 
   const result = await shopifyAdminGraphql<{
-    fulfillmentCreateV2?: {
+    fulfillmentCreate?: {
       fulfillment?: { id: string; status: string; trackingInfo: unknown[] };
       userErrors?: Array<{ field?: string[]; message: string }>;
     };
@@ -565,11 +578,11 @@ export async function createShopifyFulfillmentWithTracking(params: {
     },
   });
 
-  const errs = result.fulfillmentCreateV2?.userErrors || [];
+  const errs = result.fulfillmentCreate?.userErrors || [];
   if (errs.length > 0) {
     throw new Error(errs.map((e) => e.message).join('; '));
   }
-  return result.fulfillmentCreateV2?.fulfillment || null;
+  return result.fulfillmentCreate?.fulfillment || null;
 }
 
 export async function trackShopifyOrderSafe(orderNumber: string, phoneOrEmail: string) {
