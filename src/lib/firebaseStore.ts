@@ -646,14 +646,50 @@ export async function fetchProductDetailFromFirestore(slug: string): Promise<{
   return { product, reviews, related };
 }
 
+const LOCAL_PROFILE_PREFIX = 'hr_local_profile_v1_';
+
+function readLocalProfile(uid: string): Partial<UserProfile> | null {
+  try {
+    const raw = window.localStorage.getItem(`${LOCAL_PROFILE_PREFIX}${uid}`);
+    return raw ? (JSON.parse(raw) as Partial<UserProfile>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalProfile(uid: string, profile: Partial<UserProfile>): void {
+  try {
+    window.localStorage.setItem(`${LOCAL_PROFILE_PREFIX}${uid}`, JSON.stringify(profile));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export async function ensureUserPrivateProfile(user: User): Promise<UserProfile> {
   const path = `users/${user.uid}/private/profile`;
   const ref = doc(db, 'users', user.uid, 'private', 'profile');
+  const buildFallback = (): UserProfile => {
+    const cached = readLocalProfile(user.uid);
+    return {
+      id: 1,
+      uid: user.uid,
+      full_name: String(
+        cached?.full_name || user.displayName || user.email?.split('@')[0] || 'House of Rashid Patron'
+      ),
+      email: String(cached?.email || user.email || ''),
+      phone: String(cached?.phone || ''),
+      address: String(cached?.address || ''),
+      city: String(cached?.city || ''),
+      province: String(cached?.province || 'Punjab'),
+      created_at: cached?.created_at,
+    };
+  };
+
   try {
     const snap = await getDoc(ref);
     if (snap.exists()) {
       const d = snap.data();
-      return {
+      const profile: UserProfile = {
         id: 1,
         uid: user.uid,
         full_name: String(d.full_name || user.displayName || 'Patron'),
@@ -664,6 +700,8 @@ export async function ensureUserPrivateProfile(user: User): Promise<UserProfile>
         province: String(d.province || 'Punjab'),
         created_at: formatTs(d.createdAt),
       };
+      writeLocalProfile(user.uid, profile);
+      return profile;
     }
 
     const payload = {
@@ -678,7 +716,7 @@ export async function ensureUserPrivateProfile(user: User): Promise<UserProfile>
       updatedAt: serverTimestamp(),
     };
     await setDoc(ref, payload);
-    return {
+    const created: UserProfile = {
       id: 1,
       uid: user.uid,
       full_name: payload.full_name,
@@ -688,7 +726,12 @@ export async function ensureUserPrivateProfile(user: User): Promise<UserProfile>
       city: '',
       province: 'Punjab',
     };
+    writeLocalProfile(user.uid, created);
+    return created;
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      return buildFallback();
+    }
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
@@ -699,13 +742,24 @@ export async function updateUserPrivateProfile(
 ): Promise<void> {
   const path = `users/${uid}/private/profile`;
   const ref = doc(db, 'users', uid, 'private', 'profile');
+  const existingLocal = readLocalProfile(uid);
+  const nextLocal: Partial<UserProfile> = {
+    ...existingLocal,
+    uid,
+    full_name: clampStr(updates.full_name, 120),
+    phone: clampStr(updates.phone, 40),
+    address: clampStr(updates.address, 300),
+    city: clampStr(updates.city, 80),
+    province: clampStr(updates.province || 'Punjab', 80),
+  };
+
   try {
     const snap = await getDoc(ref);
     if (!snap.exists()) {
       await setDoc(ref, {
         userId: uid,
         full_name: clampStr(updates.full_name || 'House of Rashid Patron', 120),
-        email: clampStr('patron@houseofrashid.example', 160),
+        email: clampStr(existingLocal?.email || 'patron@houseofrashid.example', 160),
         phone: clampStr(updates.phone, 40),
         address: clampStr(updates.address, 300),
         city: clampStr(updates.city, 80),
@@ -713,6 +767,7 @@ export async function updateUserPrivateProfile(
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+      writeLocalProfile(uid, nextLocal);
       return;
     }
     await updateDoc(ref, {
@@ -723,7 +778,12 @@ export async function updateUserPrivateProfile(
       province: clampStr(updates.province, 80),
       updatedAt: serverTimestamp(),
     });
+    writeLocalProfile(uid, nextLocal);
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      writeLocalProfile(uid, nextLocal);
+      return;
+    }
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
@@ -760,6 +820,9 @@ export async function fetchFirestoreCart(uid: string, shippingFee = 0): Promise<
       count,
     };
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      return { items: [], subtotal: 0, shipping_fee: 0, total: 0, count: 0 };
+    }
     handleFirestoreError(error, OperationType.LIST, path);
   }
 }
@@ -849,6 +912,9 @@ export async function fetchFirestoreWishlist(uid: string): Promise<{
     }
     return { productIds, productDocIds };
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      return { productIds: [], productDocIds: [] };
+    }
     handleFirestoreError(error, OperationType.LIST, path);
   }
 }
@@ -1040,6 +1106,9 @@ export async function fetchUserOrdersFromFirestore(uid: string): Promise<Order[]
       })
       .sort((a, b) => b.created_at.localeCompare(a.created_at));
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      return [];
+    }
     handleFirestoreError(error, OperationType.LIST, path);
   }
 }
