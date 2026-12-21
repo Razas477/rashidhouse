@@ -12,7 +12,7 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   social_instagram: 'https://instagram.com',
   social_facebook: 'https://facebook.com',
   social_tiktok: 'https://tiktok.com',
-  shipping_fee_pkr: '0',
+  shipping_fee_pkr: '300',
   bank_transfer_instructions:
     'Configure Bank IBAN, JazzCash, and Easypaisa details in Admin Settings before enabling manual transfers.',
   hero_video_url: '',

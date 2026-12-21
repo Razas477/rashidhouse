@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import { X, Plus, Minus, Trash2, ShoppingBag } from 'lucide-react';
 import type { AppRoute, CartState } from '../types';
 import { formatPKR } from '../lib/api';
@@ -6,6 +7,8 @@ import { handleLinkClick, routeToPath } from '../lib/routing';
 interface CartDrawerProps {
   open: boolean;
   cart: CartState;
+  shopifyActive?: boolean;
+  onCheckout?: () => Promise<void>;
   onClose: () => void;
   onUpdateQty: (id: number, qty: number) => void;
   onRemove: (id: number) => void;
@@ -15,12 +18,41 @@ interface CartDrawerProps {
 export function CartDrawer({
   open,
   cart,
+  shopifyActive,
+  onCheckout,
   onClose,
   onUpdateQty,
   onRemove,
   navigate,
 }: CartDrawerProps) {
+  const [redirecting, setRedirecting] = useState(false);
+  const [checkoutError, setCheckoutError] = useState('');
+  const inFlightRef = useRef(false);
+
   if (!open) return null;
+
+  async function handleCheckoutClick() {
+    if (!onCheckout) {
+      navigate({ page: 'checkout' });
+      onClose();
+      return;
+    }
+    if (inFlightRef.current || redirecting) return;
+    inFlightRef.current = true;
+    setRedirecting(true);
+    setCheckoutError('');
+    try {
+      await onCheckout();
+    } catch (err) {
+      setCheckoutError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to open Shopify checkout. Please try again.'
+      );
+      inFlightRef.current = false;
+      setRedirecting(false);
+    }
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-[#130D0A]/65 backdrop-blur-[2px]">
@@ -137,17 +169,25 @@ export function CartDrawer({
                   {formatPKR(cart.subtotal)}
                 </span>
               </div>
-              <div className="flex justify-between text-[#130D0A]/70">
+              <div className="flex justify-between text-[#130D0A]/70 gap-3">
                 <span>Shipping (Pakistan)</span>
-                <span className="tabular-nums font-medium text-[#4A1019]">
-                  {cart.shipping_fee === 0 ? 'Free' : formatPKR(cart.shipping_fee)}
+                <span className="text-xs font-medium text-[#4A1019] text-right">
+                  {shopifyActive ? 'Confirmed at Shopify checkout' : formatPKR(cart.shipping_fee > 0 ? cart.shipping_fee : 300)}
                 </span>
               </div>
-              <div className="pt-2 border-t border-[#130D0A]/10 flex justify-between font-semibold text-base">
-                <span>Total</span>
-                <span className="tabular-nums">{formatPKR(cart.total)}</span>
-              </div>
+              <p className="text-[11px] text-[#130D0A]/55 leading-relaxed pt-1">
+                Cash on Delivery (COD) &amp; final shipping (flat Rs. 300 in Pakistan when configured) are confirmed securely at Shopify checkout.
+              </p>
             </div>
+
+            {checkoutError && (
+              <div
+                role="alert"
+                className="p-3 bg-red-50 border border-red-200 text-xs text-red-800 leading-relaxed"
+              >
+                {checkoutError}
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-3 text-center">
               <a
@@ -157,22 +197,14 @@ export function CartDrawer({
               >
                 View Cart
               </a>
-              {cart.shopify_checkout_url && /^https:\/\//i.test(cart.shopify_checkout_url) ? (
-                <a
-                  href={cart.shopify_checkout_url}
-                  className="py-3 px-4 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] transition-colors"
-                >
-                  Checkout
-                </a>
-              ) : (
-                <a
-                  href={routeToPath({ page: 'checkout' })}
-                  onClick={(e) => handleLinkClick(e, { page: 'checkout' }, navigate, onClose)}
-                  className="py-3 px-4 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] transition-colors"
-                >
-                  Checkout
-                </a>
-              )}
+              <button
+                type="button"
+                disabled={redirecting}
+                onClick={handleCheckoutClick}
+                className="py-3 px-4 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] disabled:opacity-60 transition-colors cursor-pointer"
+              >
+                {redirecting ? 'Redirecting...' : 'Checkout'}
+              </button>
             </div>
           </div>
         )}

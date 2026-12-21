@@ -1,0 +1,13 @@
+name = "house-of-rashid-order-bridge"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "house-of-rashid"
+FIRESTORE_DATABASE_ID = "(default)"
+ALLOWED_ORIGINS = "https://houseofrashid.store,https://www.houseofrashid.store"
+CLAIM_TTL_MINUTES = "120"
+
+# Configure secrets via Wrangler (NEVER put secret values in this file):
+#   npx wrangler secret put SHOPIFY_WEBHOOK_SECRET
+#   npx wrangler secret put FIREBASE_SERVICE_ACCOUNT_JSON

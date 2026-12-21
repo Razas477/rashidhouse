@@ -1,10 +1,15 @@
 import { initializeApp } from 'firebase/app';
 import { getAnalytics, isSupported, type Analytics } from 'firebase/analytics';
 import {
+  createUserWithEmailAndPassword,
   getAuth,
   GoogleAuthProvider,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updateProfile,
   type User,
 } from 'firebase/auth';
 import { doc, getDocFromServer, initializeFirestore } from 'firebase/firestore';
@@ -142,4 +147,27 @@ export async function signInWithGoogle(): Promise<User> {
 
 export async function signOutFirebase(): Promise<void> {
   await signOut(auth);
+}
+
+export async function signInWithEmail(email: string, password: string): Promise<User> {
+  const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
+  return credential.user;
+}
+
+export async function registerWithEmail(
+  fullName: string,
+  email: string,
+  password: string
+): Promise<User> {
+  const credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
+  const trimmedName = fullName.trim();
+  if (trimmedName) {
+    await updateProfile(credential.user, { displayName: trimmedName }).catch(() => {});
+  }
+  await sendEmailVerification(credential.user).catch(() => {});
+  return credential.user;
+}
+
+export async function sendFirebasePasswordReset(email: string): Promise<void> {
+  await sendPasswordResetEmail(auth, email.trim());
 }

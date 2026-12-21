@@ -1,8 +1,8 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import type { AppRoute, CartState, Category, Product, Review, UserProfile } from './types';
 import { apiFetch, setUserToken } from './lib/api';
-import { auth } from './firebase';
+import { auth, signInWithGoogle } from './firebase';
 import {
   checkIsFirebaseAdmin,
   ensureUserPrivateProfile,
@@ -10,6 +10,7 @@ import {
   fetchFirestoreWishlist,
   fetchStorefrontFromFirestore,
   removeFirestoreCartItem,
+  requestShopifyCheckoutClaim,
   toggleFirestoreWishlistItem,
   upsertFirestoreCartItem,
 } from './lib/firebaseStore';
@@ -24,9 +25,11 @@ import { applyClientSeo } from './lib/seo';
 import {
   addShopifyCartLine,
   applyShopifyDiscountCodes,
+  clearShopifyCartClaimAttribute,
   fetchShopifyCart,
   fetchShopifyCollections,
   fetchShopifyProducts,
+  getOrCreateShopifyCheckoutUrl,
   isShopifyStorefrontConfigured,
   removeShopifyCartLine,
   updateShopifyCartLine,
@@ -132,6 +135,7 @@ export default function App() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [toast, setToast] = useState('');
+  const prevUidRef = useRef<string | null>(null);
 
   function showToast(msg: string) {
     setToast(msg);
@@ -139,6 +143,9 @@ export default function App() {
   }
 
   function navigate(next: AppRoute) {
+    if (next.page === 'checkout') {
+      setCartOpen(false);
+    }
     setRoute(next);
     if (typeof window !== 'undefined') {
       const nextPath = routeToPath(next);
@@ -326,7 +333,12 @@ export default function App() {
     }
   }
 
-  async function refreshCart(activeUser = firebaseUser, isSeeded = firestoreSeeded, fee = Number(settings.shipping_fee_pkr || 0)) {
+  const getDefaultShippingFee = () => {
+    const raw = Number(settings.shipping_fee_pkr);
+    return Number.isFinite(raw) && raw > 0 ? raw : 300;
+  };
+
+  async function refreshCart(activeUser = firebaseUser, isSeeded = firestoreSeeded, fee = getDefaultShippingFee()) {
     if (shopifyActive && isShopifyStorefrontConfigured()) {
       const shpCart = await fetchShopifyCart(allProducts, fee);
       if (shpCart) {
@@ -367,6 +379,11 @@ export default function App() {
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (fbUser) => {
+      const nextUid = fbUser?.uid || null;
+      if (prevUidRef.current && prevUidRef.current !== nextUid) {
+        clearShopifyCartClaimAttribute().catch(() => {});
+      }
+      prevUidRef.current = nextUid;
       setFirebaseUser(fbUser);
       setAuthReady(true);
       if (fbUser && fbUser.emailVerified) {
@@ -394,7 +411,7 @@ export default function App() {
 
   useEffect(() => {
     if (!authReady) return;
-    const fee = Number(settings.shipping_fee_pkr || 0);
+    const fee = getDefaultShippingFee();
     refreshCart(firebaseUser, firestoreSeeded, fee);
     refreshWishlist(firebaseUser, firestoreSeeded);
   }, [authReady, firebaseUser, firestoreSeeded, shopifyActive, settings.shipping_fee_pkr]);
@@ -402,14 +419,16 @@ export default function App() {
   async function handleAddToCart(
     productId: number,
     quantity = 1,
-    variantIdOverride?: string
+    variantIdOverride?: string,
+    options: { openDrawer?: boolean } = { openDrawer: true }
   ): Promise<CartState | null> {
+    const shouldOpen = options.openDrawer !== false;
     if (shopifyActive && isShopifyStorefrontConfigured()) {
       const prod = allProducts.find((p) => p.id === productId);
       const chosenVariantId = variantIdOverride || prod?.shopify_variant_id;
       if (chosenVariantId) {
         try {
-          const fee = Number(settings.shipping_fee_pkr || 0);
+          const fee = getDefaultShippingFee();
           const updated = await addShopifyCartLine(
             chosenVariantId,
             quantity,
@@ -417,8 +436,10 @@ export default function App() {
             fee
           );
           setCart(updated);
-          setCartOpen(true);
-          showToast('Added to your shopping bag.');
+          if (shouldOpen) {
+            setCartOpen(true);
+            showToast('Added to your shopping bag.');
+          }
           return updated;
         } catch (err) {
           showToast(err instanceof Error ? err.message : 'Unable to add item to Shopify cart.');
@@ -429,11 +450,13 @@ export default function App() {
     if (firebaseUser && firebaseUser.emailVerified && firestoreSeeded) {
       const prod = allProducts.find((p) => p.id === productId);
       if (prod?.docId) {
-        const fee = Number(settings.shipping_fee_pkr || 0);
+        const fee = getDefaultShippingFee();
         const updated = await upsertFirestoreCartItem(firebaseUser.uid, prod, quantity, 'add', fee);
         setCart(updated);
-        setCartOpen(true);
-        showToast('Added to your shopping bag.');
+        if (shouldOpen) {
+          setCartOpen(true);
+          showToast('Added to your shopping bag.');
+        }
         return updated;
       }
     }
@@ -443,26 +466,103 @@ export default function App() {
         body: JSON.stringify({ product_id: productId, quantity }),
       });
       setCart(updated);
+      if (shouldOpen) {
+        setCartOpen(true);
+        showToast('Added to your shopping bag.');
+      }
+      return updated;
     } catch {
-      const cur = readLocalCart().items.map((i) => ({ product_id: i.product_id, quantity: i.quantity }));
+      const cur = readLocalCart(getDefaultShippingFee()).items.map((i) => ({ product_id: i.product_id, quantity: i.quantity }));
       const idx = cur.findIndex((i) => i.product_id === productId);
       if (idx >= 0) {
         cur[idx].quantity = Math.min(20, cur[idx].quantity + quantity);
       } else {
         cur.push({ product_id: productId, quantity });
       }
-      setCart(writeLocalCart(cur));
+      const nextCart = writeLocalCart(cur, getDefaultShippingFee());
+      setCart(nextCart);
+      if (shouldOpen) {
+        setCartOpen(true);
+        showToast('Added to your shopping bag.');
+      }
+      return nextCart;
     }
-    setCartOpen(true);
-    showToast('Added to your shopping bag.');
-    return null;
+  }
+
+  async function ensureFirebaseCustomerForCheckout(): Promise<User> {
+    if (auth.currentUser) {
+      return auth.currentUser;
+    }
+    try {
+      const signedIn = await signInWithGoogle();
+      setFirebaseUser(signedIn);
+      const profile = await ensureUserPrivateProfile(signedIn).catch(() => ({
+        id: 1,
+        uid: signedIn.uid,
+        full_name: signedIn.displayName || signedIn.email?.split('@')[0] || 'Patron',
+        email: signedIn.email || '',
+        phone: '',
+        address: '',
+        city: '',
+        province: 'Punjab',
+      }));
+      setUser(profile);
+      return signedIn;
+    } catch (err) {
+      const code = typeof (err as { code?: unknown })?.code === 'string'
+        ? (err as { code: string }).code
+        : '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        throw new Error('Sign-in was cancelled. Please sign in with Google to continue to checkout.');
+      }
+      throw new Error(
+        err instanceof Error
+          ? err.message
+          : 'Google Sign-In is required to continue to checkout.'
+      );
+    }
+  }
+
+  async function handleProceedToShopifyCheckout(
+    cartOverride?: CartState,
+    authenticatedUser?: User
+  ) {
+    const activeUser = authenticatedUser || (await ensureFirebaseCustomerForCheckout());
+    const targetCart = cartOverride || cart;
+    if (targetCart.items.length === 0) {
+      throw new Error('Your shopping bag is empty.');
+    }
+
+    const fee = getDefaultShippingFee();
+    const profile =
+      user && user.uid === activeUser.uid
+        ? user
+        : await ensureUserPrivateProfile(activeUser).catch(() => null);
+    const buyerInfo = {
+      email: activeUser.email || profile?.email || undefined,
+      phone: profile?.phone || undefined,
+      countryCode: 'PK',
+    };
+
+    const claimId = await requestShopifyCheckoutClaim(activeUser);
+    const { checkoutUrl, cart: updatedCart } = await getOrCreateShopifyCheckoutUrl(
+      targetCart,
+      allProducts,
+      fee,
+      buyerInfo,
+      claimId
+    );
+    if (updatedCart) {
+      setCart(updatedCart);
+    }
+    window.location.assign(checkoutUrl);
   }
 
   async function handleApplyDiscountCode(code: string) {
     if (!shopifyActive || !isShopifyStorefrontConfigured()) {
       throw new Error('Discount codes are active when Shopify checkout is connected.');
     }
-    const fee = Number(settings.shipping_fee_pkr || 0);
+    const fee = getDefaultShippingFee();
     const updated = await applyShopifyDiscountCodes([code], allProducts, fee);
     setCart(updated);
     const applied = updated.shopify_discount_codes?.find(
@@ -477,7 +577,7 @@ export default function App() {
 
   async function handleRemoveDiscountCodes() {
     if (!shopifyActive || !isShopifyStorefrontConfigured()) return;
-    const fee = Number(settings.shipping_fee_pkr || 0);
+    const fee = getDefaultShippingFee();
     const updated = await applyShopifyDiscountCodes([], allProducts, fee);
     setCart(updated);
     showToast('Discount code removed.');
@@ -488,7 +588,7 @@ export default function App() {
       const item = cart.items.find((i) => i.id === id);
       if (item?.shopify_line_id) {
         try {
-          const fee = Number(settings.shipping_fee_pkr || 0);
+          const fee = getDefaultShippingFee();
           const updated = await updateShopifyCartLine(
             item.shopify_line_id,
             quantity,
@@ -507,7 +607,7 @@ export default function App() {
       const item = cart.items.find((i) => i.id === id);
       const prod = allProducts.find((p) => p.id === (item?.product_id || id));
       if (prod?.docId) {
-        const fee = Number(settings.shipping_fee_pkr || 0);
+        const fee = getDefaultShippingFee();
         const updated = await upsertFirestoreCartItem(firebaseUser.uid, prod, quantity, 'set', fee);
         setCart(updated);
         return;
@@ -520,14 +620,14 @@ export default function App() {
       });
       setCart(updated);
     } catch {
-      const cur = readLocalCart().items
+      const cur = readLocalCart(getDefaultShippingFee()).items
         .map((i) =>
           i.id === id || i.product_id === id
             ? { product_id: i.product_id, quantity }
             : { product_id: i.product_id, quantity: i.quantity }
         )
         .filter((i) => i.quantity > 0);
-      setCart(writeLocalCart(cur));
+      setCart(writeLocalCart(cur, getDefaultShippingFee()));
     }
   }
 
@@ -536,7 +636,7 @@ export default function App() {
       const item = cart.items.find((i) => i.id === id);
       if (item?.shopify_line_id) {
         try {
-          const fee = Number(settings.shipping_fee_pkr || 0);
+          const fee = getDefaultShippingFee();
           const updated = await removeShopifyCartLine(item.shopify_line_id, allProducts, fee);
           setCart(updated);
           return;
@@ -550,7 +650,7 @@ export default function App() {
       const item = cart.items.find((i) => i.id === id);
       const docKey = item?.docId || item?.productDocId || item?.slug;
       if (docKey) {
-        const fee = Number(settings.shipping_fee_pkr || 0);
+        const fee = getDefaultShippingFee();
         const updated = await removeFirestoreCartItem(firebaseUser.uid, docKey, fee);
         setCart(updated);
         return;
@@ -669,6 +769,8 @@ export default function App() {
               wishlistedIds={wishlistedIds}
               onToggleWishlist={handleToggleWishlist}
               onAddToCart={handleAddToCart}
+              onRequireCheckoutAuth={ensureFirebaseCustomerForCheckout}
+              onProceedToCheckout={handleProceedToShopifyCheckout}
               navigate={navigate}
             />
           )}
@@ -678,6 +780,7 @@ export default function App() {
               shopifyActive={shopifyActive}
               onApplyDiscount={handleApplyDiscountCode}
               onRemoveDiscount={handleRemoveDiscountCodes}
+              onCheckout={handleProceedToShopifyCheckout}
               onUpdateQty={handleUpdateCartQty}
               onRemove={handleRemoveCart}
               navigate={navigate}
@@ -686,14 +789,9 @@ export default function App() {
           {route.page === 'checkout' && (
             <CheckoutPage
               cart={cart}
-              user={user}
-              firebaseUser={firebaseUser}
-              firestoreSeeded={firestoreSeeded}
               shopifyActive={shopifyActive}
               catalogProducts={allProducts}
-              settings={settings}
-              onShopifyCartCreated={(nextCart) => setCart(nextCart)}
-              onOrderComplete={() => refreshCart(firebaseUser, firestoreSeeded, Number(settings.shipping_fee_pkr || 0))}
+              onCheckout={handleProceedToShopifyCheckout}
               navigate={navigate}
             />
           )}
@@ -753,6 +851,8 @@ export default function App() {
       <CartDrawer
         open={cartOpen}
         cart={cart}
+        shopifyActive={shopifyActive}
+        onCheckout={handleProceedToShopifyCheckout}
         onClose={() => setCartOpen(false)}
         onUpdateQty={handleUpdateCartQty}
         onRemove={handleRemoveCart}

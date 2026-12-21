@@ -13,6 +13,7 @@ import {
   Pencil,
   Plus,
   Printer,
+  RotateCcw,
   Search,
   Star,
   Tag,
@@ -56,6 +57,11 @@ import {
   DEFAULT_SETTINGS,
 } from '../data/catalog';
 import { ShopifyAdminPanel } from '../components/ShopifyAdminPanel';
+import { DEFAULT_CAMPAIGN_VIDEO_URL } from '../components/CinematicCampaign';
+
+const MAX_MAIN_VIDEO_BYTES = 50 * 1024 * 1024; // 50MB
+const ALLOWED_MAIN_VIDEO_MIMES = new Set(['video/mp4', 'video/webm']);
+const ALLOWED_MAIN_VIDEO_EXT = /\.(mp4|webm)$/i;
 
 interface AdminOverview {
   seeded?: boolean;
@@ -172,6 +178,11 @@ export function AdminDashboardPage({
   const [catalogSearch, setCatalogSearch] = useState('');
   const [catalogCategoryFilter, setCatalogCategoryFilter] = useState<string>('all');
   const [settingsDraft, setSettingsDraft] = useState<Record<string, string>>({});
+  const [mainVideoInput, setMainVideoInput] = useState<string>(DEFAULT_CAMPAIGN_VIDEO_URL);
+  const [mainVideoError, setMainVideoError] = useState('');
+  const [mainVideoSuccess, setMainVideoSuccess] = useState('');
+  const [uploadingMainVideo, setUploadingMainVideo] = useState(false);
+  const [savingMainVideo, setSavingMainVideo] = useState(false);
   const [campaignVideoInput, setCampaignVideoInput] = useState('');
   const [campaignError, setCampaignError] = useState('');
   const [savingSettings, setSavingSettings] = useState(false);
@@ -253,6 +264,10 @@ export function AdminDashboardPage({
       settings: normalizedSettings,
     });
     setSettingsDraft(normalizedSettings);
+    setMainVideoInput(
+      extractCampaignVideoUrls(normalizedSettings.campaign_video_url)[0] ||
+        DEFAULT_CAMPAIGN_VIDEO_URL
+    );
   }
 
   async function loadOverview(useFb = isFirebaseAdmin) {
@@ -272,6 +287,10 @@ export function AdminDashboardPage({
     };
     setData({ ...res, settings: normalizedSettings });
     setSettingsDraft(normalizedSettings);
+    setMainVideoInput(
+      extractCampaignVideoUrls(normalizedSettings.campaign_video_url)[0] ||
+        DEFAULT_CAMPAIGN_VIDEO_URL
+    );
   }
 
   useEffect(() => {
@@ -847,6 +866,117 @@ export function AdminDashboardPage({
       [list[idx], list[target]] = [list[target], list[idx]];
       return { ...prev, campaign_video_url: serializeCampaignVideoUrls(list) };
     });
+  }
+
+  async function persistMainVideoUrl(nextUrl: string, successLabel: string) {
+    setSavingMainVideo(true);
+    setMainVideoError('');
+    setMainVideoSuccess('');
+    try {
+      const updatedDraft = {
+        ...settingsDraft,
+        campaign_video_url: nextUrl,
+      };
+      if (isFirebaseAdmin) {
+        await saveSettingsInFirestore(updatedDraft);
+      } else {
+        await apiFetch('/api/admin/settings', {
+          method: 'PUT',
+          authKind: 'admin',
+          body: JSON.stringify(updatedDraft),
+        });
+      }
+      setSettingsDraft(updatedDraft);
+      setMainVideoInput(nextUrl);
+      await onSettingsChanged();
+      setMainVideoSuccess(successLabel);
+      setNotice(successLabel);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Unable to save main video setting.';
+      setMainVideoError(msg);
+      setNotice(msg);
+    } finally {
+      setSavingMainVideo(false);
+    }
+  }
+
+  async function handleUploadMainVideoFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setMainVideoError('');
+    setMainVideoSuccess('');
+
+    const mime = (file.type || '').split(';')[0].trim().toLowerCase();
+    const validType =
+      ALLOWED_MAIN_VIDEO_MIMES.has(mime) || ALLOWED_MAIN_VIDEO_EXT.test(file.name);
+    if (!validType) {
+      setMainVideoError(
+        'Invalid file type. Please upload an MP4 or WEBM video file.'
+      );
+      return;
+    }
+
+    if (file.size > MAX_MAIN_VIDEO_BYTES) {
+      const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+      setMainVideoError(
+        `File is too large (${sizeMb} MB). Maximum allowed size for the main video is 50 MB.`
+      );
+      return;
+    }
+
+    setUploadingMainVideo(true);
+    setUploadProgress(0);
+    try {
+      const fbToken = await getFirebaseTokenIfAdmin();
+      const res = await uploadMediaFile(file, fbToken, setUploadProgress);
+      setMainVideoInput(res.url);
+      setSettingsDraft((prev) => ({
+        ...prev,
+        campaign_video_url: res.url,
+      }));
+      setMainVideoSuccess(
+        'Video uploaded successfully! Click "Save" to publish it on the main page.'
+      );
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Upload failed. Please try again or paste a video URL.';
+      setMainVideoError(msg);
+    } finally {
+      setUploadingMainVideo(false);
+      setUploadProgress(0);
+    }
+  }
+
+  async function handleSaveMainVideo() {
+    const trimmed = mainVideoInput.trim();
+    if (!trimmed) {
+      setMainVideoError(
+        'Please upload a video file, paste a valid video URL, or click "Reset to default".'
+      );
+      return;
+    }
+    if (!isSafeMediaUrl(trimmed)) {
+      setMainVideoError(
+        'Invalid video URL. Use an https:// link or a local /uploads/... or /assets/... path.'
+      );
+      return;
+    }
+    await persistMainVideoUrl(
+      trimmed,
+      'Main video saved and published live to the homepage.'
+    );
+  }
+
+  async function handleResetMainVideo() {
+    await persistMainVideoUrl(
+      DEFAULT_CAMPAIGN_VIDEO_URL,
+      'Main video reset to default and published to the homepage.'
+    );
   }
 
   function handleAddImageUrl() {
@@ -2416,6 +2546,141 @@ export function AdminDashboardPage({
       {tab === 'settings' && (
         <form onSubmit={saveSettings} className="bg-white border border-[#130D0A]/10 p-6 space-y-5 max-w-2xl">
           <h2 className="font-serif text-xl font-semibold">Website &amp; Campaign Video Settings</h2>
+
+          {/* Main Video Quick Manager */}
+          <div className="border border-[#4A1019]/25 bg-[#FAF5EE] p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 text-[#4A1019]">
+                  <Film className="w-4 h-4" />
+                  <span>Main Video</span>
+                </h3>
+                <p className="text-[11px] text-[#130D0A]/70 mt-1">
+                  Replace the homepage featured video without changing code. Supports MP4 or WEBM uploads (max 50 MB) or a direct video URL.
+                </p>
+              </div>
+              <label
+                className={`px-3.5 py-2 bg-[#C49A59] text-[#130D0A] text-[11px] font-semibold uppercase tracking-wider hover:bg-[#DFBA7C] inline-flex items-center gap-1.5 shrink-0 ${
+                  uploadingMainVideo || savingMainVideo
+                    ? 'opacity-60 pointer-events-none'
+                    : 'cursor-pointer'
+                }`}
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>
+                  {uploadingMainVideo
+                    ? `Uploading... ${uploadProgress}%`
+                    : 'Upload Video (MP4 / WEBM)'}
+                </span>
+                <input
+                  type="file"
+                  accept="video/mp4,video/webm,.mp4,.webm"
+                  onChange={handleUploadMainVideoFile}
+                  disabled={uploadingMainVideo || savingMainVideo}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            {(() => {
+              const previewTarget =
+                mainVideoInput.trim() ||
+                extractCampaignVideoUrls(settingsDraft.campaign_video_url)[0] ||
+                DEFAULT_CAMPAIGN_VIDEO_URL;
+              const parsedPreview = parseProductVideo(previewTarget);
+              return (
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-[#130D0A]/60">
+                    Current Video Preview
+                  </p>
+                  <div className="w-full aspect-video bg-black border border-[#130D0A]/15 overflow-hidden">
+                    {parsedPreview?.kind === 'native' ? (
+                      <video
+                        key={parsedPreview.src}
+                        src={parsedPreview.src}
+                        controls
+                        muted
+                        playsInline
+                        preload="metadata"
+                        className="w-full h-full object-cover bg-black"
+                      />
+                    ) : parsedPreview?.kind === 'embed' ? (
+                      <iframe
+                        key={parsedPreview.src}
+                        src={parsedPreview.src}
+                        title="Main video preview"
+                        className="w-full h-full border-0 bg-black"
+                        allowFullScreen
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-xs text-[#F7F0E6]/65 px-4 text-center">
+                        No valid video preview available. Upload an MP4/WEBM file or paste a valid URL.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="main-video-url-input"
+                className="block text-[11px] font-semibold uppercase tracking-wider text-[#130D0A]/75"
+              >
+                Or paste a video URL
+              </label>
+              <input
+                id="main-video-url-input"
+                type="text"
+                value={mainVideoInput}
+                onChange={(e) => {
+                  setMainVideoInput(e.target.value);
+                  setMainVideoError('');
+                  setMainVideoSuccess('');
+                }}
+                placeholder="https://... (.mp4, .webm, YouTube, Drive) or /uploads/main-video.mp4"
+                className="w-full bg-white border border-[#130D0A]/20 px-3 py-2 text-xs"
+              />
+            </div>
+
+            {mainVideoError && (
+              <p
+                role="alert"
+                className="text-xs text-red-700 bg-red-50 border border-red-200 px-3 py-2 font-medium"
+              >
+                {mainVideoError}
+              </p>
+            )}
+            {mainVideoSuccess && (
+              <p
+                role="status"
+                className="text-xs text-emerald-900 bg-emerald-50 border border-emerald-200 px-3 py-2 font-medium"
+              >
+                {mainVideoSuccess}
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={handleSaveMainVideo}
+                disabled={savingMainVideo || uploadingMainVideo}
+                className="px-5 py-2.5 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] disabled:opacity-50 inline-flex items-center gap-1.5"
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>{savingMainVideo ? 'Saving...' : 'Save'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleResetMainVideo}
+                disabled={savingMainVideo || uploadingMainVideo}
+                className="px-4 py-2.5 border border-[#130D0A]/25 bg-white text-[#130D0A] text-xs font-semibold uppercase tracking-wider hover:bg-[#F7F0E6] disabled:opacity-50 inline-flex items-center gap-1.5"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset to Default</span>
+              </button>
+            </div>
+          </div>
 
           {/* Dedicated Homepage 16:9 Auto-Rotating Campaign Video Playlist */}
           <div className="border border-[#C49A59]/40 bg-[#FAF5EE] p-4 space-y-3">

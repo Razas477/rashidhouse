@@ -1074,9 +1074,28 @@ export async function fetchUserOrdersFromFirestore(uid: string): Promise<Order[]
     const snap = await getDocs(
       query(collection(db, 'orders'), where('userId', '==', uid), limit(50))
     );
-    return snap.docs
-      .map((d, idx) => {
+    const orders = await Promise.all(
+      snap.docs.map(async (d, idx): Promise<Order> => {
         const data = d.data();
+        let items: OrderItem[] = [];
+        try {
+          const itemSnap = await getDocs(collection(db, 'orders', d.id, 'items'));
+          items = itemSnap.docs.map((itemDoc, itemIdx) => {
+            const idata = itemDoc.data();
+            return {
+              id: itemIdx + 1,
+              docId: itemDoc.id,
+              product_id: Number(idata.product_id) || itemIdx + 1,
+              productDocId: idata.productId ? String(idata.productId) : undefined,
+              product_name: String(idata.product_name || 'Item'),
+              unit_price: Number(idata.unit_price) || 0,
+              quantity: Number(idata.quantity) || 1,
+              line_total: Number(idata.line_total) || 0,
+            };
+          });
+        } catch {
+          items = [];
+        }
         return {
           id: idx + 1,
           docId: d.id,
@@ -1095,6 +1114,7 @@ export async function fetchUserOrdersFromFirestore(uid: string): Promise<Order[]
           total_amount: Number(data.total_amount) || 0,
           notes: String(data.notes || ''),
           created_at: formatTs(data.createdAt),
+          items,
           tcs_tracking_number: data.tcs_tracking_number ? String(data.tcs_tracking_number) : null,
           tcs_booking_status: data.tcs_booking_status ? String(data.tcs_booking_status) : null,
           tcs_booked_at: data.tcs_booked_at ? formatTs(data.tcs_booked_at) : null,
@@ -1102,14 +1122,63 @@ export async function fetchUserOrdersFromFirestore(uid: string): Promise<Order[]
           tcs_courier: data.tcs_courier ? String(data.tcs_courier) : null,
           tcs_booking_message: data.tcs_booking_message ? String(data.tcs_booking_message) : null,
           tcs_last_error: data.tcs_last_error ? String(data.tcs_last_error) : null,
+          shopify_order_id: data.shopify_order_id ? String(data.shopify_order_id) : null,
+          shopify_fulfillment_status: data.shopify_fulfillment_status
+            ? String(data.shopify_fulfillment_status)
+            : null,
+          shopify_tracking_url: data.shopify_tracking_url
+            ? String(data.shopify_tracking_url)
+            : null,
         };
       })
-      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+    );
+    return orders.sort((a, b) => b.created_at.localeCompare(a.created_at));
   } catch (error) {
     if (isFirestoreOfflineError(error)) {
       return [];
     }
     handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function requestShopifyCheckoutClaim(firebaseUser: User): Promise<string | null> {
+  const rawBaseUrl = String(import.meta.env.VITE_ORDER_CLAIM_WORKER_URL || '')
+    .trim()
+    .replace(/\/+$/, '');
+  if (!rawBaseUrl || !/^https:\/\//i.test(rawBaseUrl)) {
+    return null;
+  }
+  try {
+    const idToken = await firebaseUser.getIdToken();
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
+    try {
+      const resp = await fetch(`${rawBaseUrl}/checkout-claim`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({}),
+        signal: controller.signal,
+      });
+      if (!resp.ok) {
+        console.warn('[Checkout Claim] Unable to issue checkout claim:', resp.status);
+        return null;
+      }
+      const data = (await resp.json().catch(() => null)) as { claimId?: unknown } | null;
+      return typeof data?.claimId === 'string' && /^[a-zA-Z0-9_-]{16,128}$/.test(data.claimId)
+        ? data.claimId
+        : null;
+    } finally {
+      window.clearTimeout(timeout);
+    }
+  } catch (err) {
+    console.warn(
+      '[Checkout Claim] Skipping claim attribution:',
+      err instanceof Error ? err.message : 'Network error'
+    );
+    return null;
   }
 }
 
@@ -2038,6 +2107,85 @@ export async function bookTcsShipmentInFirebase(orderDocId: string): Promise<Tcs
       );
     }
     throw new Error(msg || 'Unable to book shipment with TCS Courier.');
+  }
+}
+
+export interface ShopifyCodOrderPayload {
+  idempotencyKey: string;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  email?: string;
+  city: string;
+  address: string;
+  apartment?: string;
+  postalCode?: string;
+  notes?: string;
+  items: Array<{ variantId: string; quantity: number }>;
+}
+
+export interface ShopifyCodOrderConfirmation {
+  shopifyOrderId: string;
+  orderNumber: string;
+  financialStatus: string;
+  customerName: string;
+  city: string;
+  country: string;
+  addressSummary: string;
+  paymentMethod: string;
+  shippingMethod: string;
+  deliveryEstimate: string;
+  currencyCode: string;
+  subtotal: number;
+  shippingFee: number;
+  total: number;
+  items: Array<{
+    variantId: string;
+    productId: string;
+    title: string;
+    variantTitle: string | null;
+    sku: string | null;
+    imageUrl: string | null;
+    quantity: number;
+    unitPrice: number;
+    lineTotal: number;
+  }>;
+  createdAt: string;
+}
+
+export async function createShopifyCodOrderInFirebase(
+  payload: ShopifyCodOrderPayload
+): Promise<ShopifyCodOrderConfirmation> {
+  const callable = httpsCallable<ShopifyCodOrderPayload, ShopifyCodOrderConfirmation>(
+    functions,
+    'createShopifyCodOrder',
+    { timeout: 30000 }
+  );
+  try {
+    const result = await callable(payload);
+    return result.data;
+  } catch (err) {
+    const raw = err as { code?: string; message?: string };
+    const code = typeof raw?.code === 'string' ? raw.code : '';
+    const msg = typeof raw?.message === 'string' ? raw.message.replace(/^Firebase:\s*/i, '').trim() : '';
+    if (code === 'functions/not-found') {
+      throw new Error(
+        'The Shopify COD checkout backend function (createShopifyCodOrder) is not deployed yet. Deploy Firebase Cloud Functions with SHOPIFY_STORE_DOMAIN and SHOPIFY_ADMIN_ACCESS_TOKEN configured.'
+      );
+    }
+    if (code === 'functions/failed-precondition') {
+      throw new Error(msg || 'Shopify COD checkout is temporarily unavailable. Please verify store configuration.');
+    }
+    if (code === 'functions/deadline-exceeded') {
+      throw new Error(msg || 'Order request timed out. Please check before placing the order again.');
+    }
+    if (code === 'functions/aborted') {
+      throw new Error(msg || 'Your order is already being processed. Please wait a moment.');
+    }
+    if (code === 'functions/internal' && !msg) {
+      throw new Error('Unable to reach the checkout server. Please try again in a moment.');
+    }
+    throw new Error(msg || 'Unable to place your Cash on Delivery order in Shopify.');
   }
 }
 

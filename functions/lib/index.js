@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.bookTcsShipment = void 0;
+exports.createShopifyCodOrder = exports.bookTcsShipment = void 0;
 const app_1 = require("firebase-admin/app");
 const firestore_1 = require("firebase-admin/firestore");
 const params_1 = require("firebase-functions/params");
@@ -25,6 +25,27 @@ const tcsApiBaseUrl = (0, params_1.defineString)('TCS_API_BASE_URL', {
 const tcsOriginCity = (0, params_1.defineString)('TCS_ORIGIN_CITY', {
     default: 'LAHORE',
 });
+const shopifyAdminAccessToken = (0, params_1.defineSecret)('SHOPIFY_ADMIN_ACCESS_TOKEN');
+const shopifyStoreDomain = (0, params_1.defineString)('SHOPIFY_STORE_DOMAIN', {
+    default: '',
+});
+const shopifyApiVersion = (0, params_1.defineString)('SHOPIFY_API_VERSION', {
+    default: '2026-10',
+});
+const codShippingFeePkr = (0, params_1.defineString)('COD_SHIPPING_FEE_PKR', {
+    default: '300',
+});
+const codDeliveryEstimate = (0, params_1.defineString)('COD_DELIVERY_ESTIMATE', {
+    default: '2–4 business days across Pakistan',
+});
+const MYSHOPIFY_DOMAIN_RE = /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i;
+const SHOPIFY_API_VERSION_RE = /^\d{4}-\d{2}$/;
+const SHOPIFY_VARIANT_GID_RE = /^gid:\/\/shopify\/ProductVariant\/\d+$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const IDEMPOTENCY_KEY_RE = /^[a-zA-Z0-9_-]{12,128}$/;
+const COD_LOCK_TTL_MS = 2 * 60 * 1000;
+const MAX_LINE_ITEMS = 30;
+const MAX_QTY_PER_LINE = 20;
 let cachedCities = null;
 function getAdminFirestore() {
     const app = (0, app_1.getApps)().length ? (0, app_1.getApp)() : (0, app_1.initializeApp)({ projectId: PROJECT_ID });
@@ -470,6 +491,529 @@ exports.bookTcsShipment = (0, https_1.onCall)({
             throw error;
         }
         throw new https_1.HttpsError('internal', errorMessage);
+    }
+});
+function redactSensitiveText(raw, secretToHide) {
+    let clean = String(raw || '').replace(/shpat_[A-Za-z0-9_-]+/gi, '[REDACTED_TOKEN]');
+    if (secretToHide && secretToHide.length >= 8) {
+        clean = clean.split(secretToHide).join('[REDACTED_TOKEN]');
+    }
+    return clean.slice(0, 300);
+}
+function toCleanText(raw, maxLen) {
+    return String(raw ?? '')
+        .replace(/[\u0000-\u001F\u007F]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, maxLen);
+}
+function normalizePakistaniPhoneForShopify(raw) {
+    const digits = String(raw ?? '').replace(/\D/g, '');
+    if (!digits)
+        return null;
+    let local = digits;
+    if (local.startsWith('0092')) {
+        local = `0${local.slice(4)}`;
+    }
+    else if (local.startsWith('92') && local.length === 12) {
+        local = `0${local.slice(2)}`;
+    }
+    else if (local.startsWith('3') && local.length === 10) {
+        local = `0${local}`;
+    }
+    // Pakistani mobile (03XXXXXXXXX = 11 digits) or landline (0XXXXXXXXX = 10–11 digits)
+    if (!/^0[1-9]\d{8,9}$/.test(local)) {
+        return null;
+    }
+    return {
+        local,
+        e164: `+92${local.slice(1)}`,
+    };
+}
+function getNormalizedShopifyDomain() {
+    const cleaned = shopifyStoreDomain
+        .value()
+        .trim()
+        .replace(/^https?:\/\//i, '')
+        .replace(/\/.*$/, '')
+        .toLowerCase();
+    if (!cleaned || !MYSHOPIFY_DOMAIN_RE.test(cleaned)) {
+        return '';
+    }
+    return cleaned;
+}
+function getNormalizedShopifyApiVersion() {
+    const ver = shopifyApiVersion.value().trim();
+    return SHOPIFY_API_VERSION_RE.test(ver) ? ver : '2026-10';
+}
+function getConfiguredCodShippingFee() {
+    const parsed = Number(codShippingFeePkr.value().trim());
+    if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 50000) {
+        return Math.round(parsed);
+    }
+    return 300;
+}
+async function shopifyAdminGraphqlRequest(storeDomain, apiVersion, adminToken, query, variables) {
+    const endpoint = `https://${storeDomain}/admin/api/${apiVersion}/graphql.json`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    try {
+        const resp = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Shopify-Access-Token': adminToken,
+            },
+            body: JSON.stringify({ query, variables }),
+            signal: controller.signal,
+        });
+        const rawText = await resp.text();
+        const parsed = parseJsonSafely(rawText);
+        if (!resp.ok) {
+            const msg = typeof parsed?.errors === 'string'
+                ? parsed.errors
+                : Array.isArray(parsed?.errors)
+                    ? parsed.errors.map((e) => e.message).filter(Boolean).join('; ')
+                    : `Shopify Admin API request failed (HTTP ${resp.status}).`;
+            throw new https_1.HttpsError(resp.status === 401 || resp.status === 403 ? 'failed-precondition' : 'unavailable', redactSensitiveText(msg, adminToken));
+        }
+        if (parsed?.errors) {
+            const errText = Array.isArray(parsed.errors)
+                ? parsed.errors.map((e) => e.message).filter(Boolean).join('; ')
+                : String(parsed.errors);
+            if (errText) {
+                throw new https_1.HttpsError('unavailable', redactSensitiveText(errText, adminToken));
+            }
+        }
+        return (parsed?.data || {});
+    }
+    catch (err) {
+        if (err instanceof https_1.HttpsError)
+            throw err;
+        if (err instanceof Error && err.name === 'AbortError') {
+            throw new https_1.HttpsError('deadline-exceeded', 'Shopify order service timed out. Please try again in a moment.');
+        }
+        throw new https_1.HttpsError('unavailable', redactSensitiveText(`Unable to reach Shopify Admin API: ${err instanceof Error ? err.message : 'Network error'}`, adminToken));
+    }
+    finally {
+        clearTimeout(timer);
+    }
+}
+exports.createShopifyCodOrder = (0, https_1.onCall)({
+    region: 'us-central1',
+    timeoutSeconds: 30,
+    cors: true,
+    secrets: [shopifyAdminAccessToken],
+}, async (request) => {
+    const storeDomain = getNormalizedShopifyDomain();
+    const apiVersion = getNormalizedShopifyApiVersion();
+    const adminToken = shopifyAdminAccessToken.value().trim();
+    if (!storeDomain || !adminToken) {
+        throw new https_1.HttpsError('failed-precondition', 'Shopify COD checkout backend is not configured yet. Set SHOPIFY_STORE_DOMAIN and SHOPIFY_ADMIN_ACCESS_TOKEN secret in Firebase Functions.');
+    }
+    // 1. Validate untrusted request inputs strictly on the server
+    const data = request.data || {};
+    const idempotencyKey = toCleanText(data.idempotencyKey, 128);
+    if (!IDEMPOTENCY_KEY_RE.test(idempotencyKey)) {
+        throw new https_1.HttpsError('invalid-argument', 'Missing or invalid checkout request key.');
+    }
+    const firstName = toCleanText(data.firstName, 80);
+    const lastName = toCleanText(data.lastName, 80);
+    const phoneInfo = normalizePakistaniPhoneForShopify(data.phone);
+    const emailRaw = toCleanText(data.email, 160).toLowerCase();
+    const city = toCleanText(data.city, 80);
+    const address = toCleanText(data.address, 250);
+    const apartment = toCleanText(data.apartment, 120);
+    const postalCode = toCleanText(data.postalCode, 20);
+    const notes = toCleanText(data.notes, 250);
+    if (firstName.length < 1) {
+        throw new https_1.HttpsError('invalid-argument', 'Please enter your first name.');
+    }
+    if (lastName.length < 1) {
+        throw new https_1.HttpsError('invalid-argument', 'Please enter your last name.');
+    }
+    if (!phoneInfo) {
+        throw new https_1.HttpsError('invalid-argument', 'Please enter a valid Pakistani phone number (e.g., 0300-1234567).');
+    }
+    if (emailRaw && !EMAIL_RE.test(emailRaw)) {
+        throw new https_1.HttpsError('invalid-argument', 'Please enter a valid email address or leave it blank.');
+    }
+    if (city.length < 2) {
+        throw new https_1.HttpsError('invalid-argument', 'Please enter your delivery city.');
+    }
+    if (address.length < 5) {
+        throw new https_1.HttpsError('invalid-argument', 'Please enter your complete delivery address.');
+    }
+    if (!Array.isArray(data.items) || data.items.length === 0) {
+        throw new https_1.HttpsError('invalid-argument', 'Your shopping bag is empty.');
+    }
+    if (data.items.length > MAX_LINE_ITEMS) {
+        throw new https_1.HttpsError('invalid-argument', 'Too many distinct items in one order.');
+    }
+    // Merge duplicate variant IDs and ignore any client-supplied prices or totals
+    const qtyByVariant = new Map();
+    for (const rawItem of data.items) {
+        if (!rawItem || typeof rawItem !== 'object') {
+            throw new https_1.HttpsError('invalid-argument', 'Invalid item in shopping bag.');
+        }
+        const itemObj = rawItem;
+        const variantId = toCleanText(itemObj.variantId, 120);
+        const qtyNum = Number(itemObj.quantity);
+        if (!SHOPIFY_VARIANT_GID_RE.test(variantId)) {
+            throw new https_1.HttpsError('invalid-argument', 'One or more items are not linked to a valid Shopify product variant.');
+        }
+        if (!Number.isInteger(qtyNum) || qtyNum < 1 || qtyNum > MAX_QTY_PER_LINE) {
+            throw new https_1.HttpsError('invalid-argument', `Item quantity must be between 1 and ${MAX_QTY_PER_LINE}.`);
+        }
+        const mergedQty = (qtyByVariant.get(variantId) || 0) + qtyNum;
+        if (mergedQty > MAX_QTY_PER_LINE) {
+            throw new https_1.HttpsError('invalid-argument', `Maximum quantity per item is ${MAX_QTY_PER_LINE}.`);
+        }
+        qtyByVariant.set(variantId, mergedQty);
+    }
+    const variantIds = Array.from(qtyByVariant.keys());
+    const db = getAdminFirestore();
+    const lockRef = db.collection('shopifyCodRequests').doc(idempotencyKey);
+    // 2. Acquire atomic idempotency lock to prevent duplicate Shopify orders
+    const lockResult = await db.runTransaction(async (tx) => {
+        const snap = await tx.get(lockRef);
+        if (snap.exists) {
+            const existing = (snap.data() || {});
+            if (existing.status === 'completed' && existing.confirmation) {
+                return { alreadyCompleted: true, confirmation: existing.confirmation };
+            }
+            if (existing.status === 'processing' &&
+                typeof existing.startedAtMs === 'number' &&
+                Date.now() - existing.startedAtMs < COD_LOCK_TTL_MS) {
+                throw new https_1.HttpsError('aborted', 'Your order is already being placed. Please wait a moment.');
+            }
+        }
+        tx.set(lockRef, {
+            status: 'processing',
+            startedAtMs: Date.now(),
+            itemCount: variantIds.length,
+            updatedAt: firestore_1.FieldValue.serverTimestamp(),
+        });
+        return { alreadyCompleted: false, confirmation: null };
+    });
+    if (lockResult.alreadyCompleted && lockResult.confirmation) {
+        return lockResult.confirmation;
+    }
+    let orderCreatedInShopify = false;
+    try {
+        // 3. Server-side verification of live Shopify prices, active status & inventory
+        const verifyQuery = `
+        query VerifyVariantsForCod($ids: [ID!]!) {
+          shop {
+            currencyCode
+          }
+          nodes(ids: $ids) {
+            ... on ProductVariant {
+              id
+              title
+              sku
+              price
+              availableForSale
+              inventoryPolicy
+              inventoryQuantity
+              inventoryItem {
+                tracked
+                requiresShipping
+              }
+              image { url }
+              product {
+                id
+                title
+                handle
+                status
+                featuredImage { url }
+              }
+            }
+          }
+        }
+      `;
+        const verifyData = await shopifyAdminGraphqlRequest(storeDomain, apiVersion, adminToken, verifyQuery, { ids: variantIds });
+        const currencyCode = String(verifyData.shop?.currencyCode || 'PKR').trim().toUpperCase();
+        const variantMap = new Map();
+        for (const node of verifyData.nodes || []) {
+            if (node?.id)
+                variantMap.set(node.id, node);
+        }
+        const verifiedItems = [];
+        let subtotal = 0;
+        for (const variantId of variantIds) {
+            const qty = qtyByVariant.get(variantId);
+            const variant = variantMap.get(variantId);
+            if (!variant || !variant.product) {
+                throw new https_1.HttpsError('not-found', 'One of the selected products is no longer available in our Shopify catalog. Please update your bag.');
+            }
+            const productTitle = String(variant.product.title || 'Item').trim();
+            if (variant.product.status && variant.product.status !== 'ACTIVE') {
+                throw new https_1.HttpsError('failed-precondition', `"${productTitle}" is currently unavailable for purchase.`);
+            }
+            const isTracked = variant.inventoryItem?.tracked !== false;
+            const denyOversell = String(variant.inventoryPolicy || 'DENY').toUpperCase() === 'DENY';
+            const availQty = typeof variant.inventoryQuantity === 'number' ? variant.inventoryQuantity : null;
+            if (variant.availableForSale === false) {
+                throw new https_1.HttpsError('failed-precondition', `"${productTitle}" is currently sold out. Please remove it from your bag to continue.`);
+            }
+            if (isTracked && denyOversell && availQty !== null && availQty < qty) {
+                throw new https_1.HttpsError('failed-precondition', availQty <= 0
+                    ? `"${productTitle}" is currently sold out. Please remove it from your bag.`
+                    : `Only ${availQty} unit(s) of "${productTitle}" are currently in stock.`);
+            }
+            const unitPrice = Number(variant.price);
+            if (!Number.isFinite(unitPrice) || unitPrice < 0) {
+                throw new https_1.HttpsError('failed-precondition', `Unable to verify the current price for "${productTitle}".`);
+            }
+            const roundedUnit = Math.round(unitPrice * 100) / 100;
+            const lineTotal = Math.round(roundedUnit * qty * 100) / 100;
+            subtotal = Math.round((subtotal + lineTotal) * 100) / 100;
+            const rawVariantTitle = String(variant.title || '').trim();
+            verifiedItems.push({
+                variantId,
+                productId: String(variant.product.id || ''),
+                title: productTitle,
+                variantTitle: rawVariantTitle && rawVariantTitle !== 'Default Title' ? rawVariantTitle : null,
+                sku: variant.sku || null,
+                imageUrl: variant.image?.url || variant.product.featuredImage?.url || null,
+                quantity: qty,
+                unitPrice: roundedUnit,
+                lineTotal,
+            });
+        }
+        const shippingFee = getConfiguredCodShippingFee();
+        const total = Math.round((subtotal + shippingFee) * 100) / 100;
+        const deliveryEstimate = codDeliveryEstimate.value().trim() || '2–4 business days across Pakistan';
+        const orderNoteParts = [
+            'Payment Method: Cash on Delivery (COD) — Collect in cash upon delivery',
+            'Delivery Method: TCS Express (All Pakistan)',
+            `Shipping Fee: ${currencyCode} ${shippingFee}`,
+            'Source: House of Rashid Custom Website Checkout',
+        ];
+        if (notes) {
+            orderNoteParts.push(`Customer Note: ${notes}`);
+        }
+        // 4. Create genuine Shopify order with pending COD status & policy-obeying inventory deduction
+        const createMutation = `
+        mutation CreateCodOrder($order: OrderCreateOrderInput!, $options: OrderCreateOptionsInput) {
+          orderCreate(order: $order, options: $options) {
+            order {
+              id
+              name
+              createdAt
+              displayFinancialStatus
+              totalPriceSet {
+                shopMoney {
+                  amount
+                  currencyCode
+                }
+              }
+              totalShippingPriceSet {
+                shopMoney {
+                  amount
+                  currencyCode
+                }
+              }
+            }
+            userErrors {
+              field
+              message
+            }
+          }
+        }
+      `;
+        const orderInput = {
+            currency: currencyCode,
+            financialStatus: 'PENDING',
+            phone: phoneInfo.e164,
+            note: orderNoteParts.join('\n'),
+            tags: ['COD', 'TCS', 'HouseOfRashid', 'CustomCheckout'],
+            lineItems: verifiedItems.map((item) => ({
+                variantId: item.variantId,
+                quantity: item.quantity,
+                requiresShipping: true,
+            })),
+            shippingAddress: {
+                firstName,
+                lastName,
+                address1: address,
+                ...(apartment ? { address2: apartment } : {}),
+                city,
+                ...(postalCode ? { zip: postalCode } : {}),
+                countryCode: 'PK',
+                phone: phoneInfo.e164,
+            },
+            shippingLines: [
+                {
+                    title: 'TCS Express Delivery (All Pakistan)',
+                    code: 'TCS_COD',
+                    priceSet: {
+                        shopMoney: {
+                            amount: shippingFee.toFixed(2),
+                            currencyCode,
+                        },
+                    },
+                },
+            ],
+            transactions: [
+                {
+                    kind: 'SALE',
+                    status: 'PENDING',
+                    gateway: 'Cash on Delivery (COD)',
+                    amountSet: {
+                        shopMoney: {
+                            amount: total.toFixed(2),
+                            currencyCode,
+                        },
+                    },
+                },
+            ],
+        };
+        if (emailRaw) {
+            orderInput.email = emailRaw;
+        }
+        const createData = await shopifyAdminGraphqlRequest(storeDomain, apiVersion, adminToken, createMutation, {
+            order: orderInput,
+            options: {
+                inventoryBehaviour: 'DECREMENT_OBEYING_POLICY',
+                sendReceipt: Boolean(emailRaw),
+                sendFulfillmentReceipt: false,
+            },
+        });
+        const userErrors = createData.orderCreate?.userErrors || [];
+        if (userErrors.length > 0) {
+            const msg = userErrors
+                .map((e) => e.message)
+                .filter(Boolean)
+                .join('; ');
+            throw new https_1.HttpsError('failed-precondition', redactSensitiveText(msg || 'Shopify could not create your order. Please try again.', adminToken));
+        }
+        const createdOrder = createData.orderCreate?.order;
+        if (!createdOrder?.id || !createdOrder?.name) {
+            throw new https_1.HttpsError('internal', 'Shopify did not return an order confirmation number. Please verify before retrying.');
+        }
+        orderCreatedInShopify = true;
+        const authoritativeTotal = Number(createdOrder.totalPriceSet?.shopMoney?.amount ?? total);
+        const authoritativeShipping = Number(createdOrder.totalShippingPriceSet?.shopMoney?.amount ?? shippingFee);
+        const authoritativeCurrency = createdOrder.totalPriceSet?.shopMoney?.currencyCode || currencyCode;
+        const confirmation = {
+            shopifyOrderId: createdOrder.id,
+            orderNumber: createdOrder.name,
+            financialStatus: createdOrder.displayFinancialStatus || 'PENDING',
+            customerName: `${firstName} ${lastName}`.trim(),
+            city,
+            country: 'Pakistan',
+            addressSummary: [address, apartment, city, postalCode, 'Pakistan'].filter(Boolean).join(', '),
+            paymentMethod: 'Cash on Delivery (COD)',
+            shippingMethod: 'TCS Express Delivery (All Pakistan)',
+            deliveryEstimate,
+            currencyCode: authoritativeCurrency,
+            subtotal: Math.round(subtotal),
+            shippingFee: Math.round(authoritativeShipping),
+            total: Math.round(authoritativeTotal),
+            items: verifiedItems,
+            createdAt: createdOrder.createdAt || new Date().toISOString(),
+        };
+        console.info('[Shopify COD Order] Created', {
+            orderNumber: confirmation.orderNumber,
+            itemCount: confirmation.items.length,
+            total: confirmation.total,
+            currencyCode: confirmation.currencyCode,
+            financialStatus: confirmation.financialStatus,
+        });
+        // 5. Save idempotency completion + Firestore mirror for existing Admin TCS booking workflow
+        const numericShopifyId = createdOrder.id.match(/(\d+)$/)?.[1] || idempotencyKey;
+        const mirrorOrderId = `shopify_${numericShopifyId}`;
+        const fullName = `${firstName} ${lastName}`.trim();
+        const fullAddress = apartment ? `${address}, ${apartment}` : address;
+        try {
+            const batch = db.batch();
+            batch.set(lockRef, {
+                status: 'completed',
+                shopifyOrderId: createdOrder.id,
+                orderNumber: createdOrder.name,
+                confirmation,
+                completedAt: firestore_1.FieldValue.serverTimestamp(),
+                updatedAt: firestore_1.FieldValue.serverTimestamp(),
+            });
+            const orderDocRef = db.collection('orders').doc(mirrorOrderId);
+            batch.set(orderDocRef, {
+                order_number: createdOrder.name,
+                shopify_order_id: createdOrder.id,
+                source: 'shopify_cod',
+                full_name: fullName,
+                phone: phoneInfo.local,
+                email: emailRaw || '',
+                address: fullAddress,
+                city,
+                province: '',
+                postal_code: postalCode || '',
+                country: 'Pakistan',
+                payment_method: 'Cash on Delivery',
+                payment_status: 'Pending',
+                order_status: 'Order Placed',
+                subtotal: confirmation.subtotal,
+                shipping_fee: confirmation.shippingFee,
+                total_amount: confirmation.total,
+                notes: notes || '',
+                tcs_booking_status: 'Pending',
+                tcs_courier: 'TCS',
+                createdAt: firestore_1.FieldValue.serverTimestamp(),
+                updatedAt: firestore_1.FieldValue.serverTimestamp(),
+            }, { merge: true });
+            verifiedItems.forEach((item, idx) => {
+                const itemRef = orderDocRef.collection('items').doc(`line_${idx + 1}`);
+                batch.set(itemRef, {
+                    product_name: item.variantTitle ? `${item.title} (${item.variantTitle})` : item.title,
+                    sku: item.sku || '',
+                    shopify_variant_id: item.variantId,
+                    unit_price: item.unitPrice,
+                    quantity: item.quantity,
+                    line_total: item.lineTotal,
+                });
+            });
+            batch.set(db.collection('orderTracking').doc(createdOrder.name), {
+                order_number: createdOrder.name,
+                order_status: 'Order Placed',
+                payment_status: 'Pending',
+                city,
+                courier_name: 'TCS',
+                updatedAt: firestore_1.FieldValue.serverTimestamp(),
+            }, { merge: true });
+            await batch.commit();
+        }
+        catch (mirrorErr) {
+            // Shopify order already succeeded — do NOT fail checkout or encourage a duplicate order
+            console.warn('[Shopify COD Order] Firestore mirror write warning', {
+                orderNumber: confirmation.orderNumber,
+                error: redactSensitiveText(mirrorErr instanceof Error ? mirrorErr.message : String(mirrorErr), adminToken),
+            });
+        }
+        return confirmation;
+    }
+    catch (err) {
+        const safeError = redactSensitiveText(err instanceof https_1.HttpsError
+            ? err.message
+            : err instanceof Error
+                ? err.message
+                : 'Unable to create Shopify COD order.', adminToken);
+        console.warn('[Shopify COD Order] Failed', {
+            orderCreatedInShopify,
+            message: safeError,
+        });
+        if (!orderCreatedInShopify) {
+            await lockRef
+                .set({
+                status: 'failed',
+                lastError: safeError,
+                updatedAt: firestore_1.FieldValue.serverTimestamp(),
+            }, { merge: true })
+                .catch(() => { });
+        }
+        if (err instanceof https_1.HttpsError)
+            throw err;
+        throw new https_1.HttpsError('internal', safeError);
     }
 });
 //# sourceMappingURL=index.js.map

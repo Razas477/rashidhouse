@@ -12,7 +12,9 @@ import {
 } from '../lib/firebaseStore';
 import {
   fetchShopifyProductByHandle,
+  getOrCreateShopifyCheckoutUrl,
   isSafeHttpsUrl,
+  isShopifyStorefrontConfigured,
   searchShopifyProducts,
 } from '../lib/shopify';
 import { getStaticProductDetail } from '../data/catalog';
@@ -27,7 +29,14 @@ interface ProductDetailPageProps {
   contactWhatsapp?: string;
   wishlistedIds: number[];
   onToggleWishlist: (id: number) => void;
-  onAddToCart: (id: number, quantity?: number, variantIdOverride?: string) => Promise<CartState | null | void>;
+  onAddToCart: (
+    id: number,
+    quantity?: number,
+    variantIdOverride?: string,
+    options?: { openDrawer?: boolean }
+  ) => Promise<CartState | null | void>;
+  onRequireCheckoutAuth?: () => Promise<User>;
+  onProceedToCheckout?: (cartOverride?: CartState, authenticatedUser?: User) => Promise<void>;
   navigate: (route: AppRoute) => void;
 }
 
@@ -41,6 +50,8 @@ export function ProductDetailPage({
   wishlistedIds,
   onToggleWishlist,
   onAddToCart,
+  onRequireCheckoutAuth,
+  onProceedToCheckout,
   navigate,
 }: ProductDetailPageProps) {
   const [product, setProduct] = useState<Product | null>(null);
@@ -56,6 +67,8 @@ export function ProductDetailPage({
   const [revRating, setRevRating] = useState(5);
   const [revComment, setRevComment] = useState('');
   const [revSuccess, setRevSuccess] = useState('');
+  const [buyingNow, setBuyingNow] = useState(false);
+  const [buyNowError, setBuyNowError] = useState('');
 
   async function loadProduct() {
     if (shopifyActive) {
@@ -488,18 +501,58 @@ export function ProductDetailPage({
 
             <button
               type="button"
-              disabled={activeStock <= 0}
+              disabled={activeStock <= 0 || buyingNow}
               onClick={async () => {
-                const updated = await onAddToCart(product.id, quantity, selectedVariant?.id);
-                if (updated && updated.shopify_checkout_url && isSafeHttpsUrl(updated.shopify_checkout_url)) {
-                  window.location.assign(updated.shopify_checkout_url);
-                  return;
+                if (buyingNow) return;
+                setBuyingNow(true);
+                setBuyNowError('');
+                try {
+                  // Trigger Firebase Google Sign-In immediately inside click handler so popup is not blocked
+                  const activeUser = onRequireCheckoutAuth
+                    ? await onRequireCheckoutAuth()
+                    : firebaseUser || undefined;
+                  const updated = await onAddToCart(
+                    product.id,
+                    quantity,
+                    selectedVariant?.id,
+                    { openDrawer: false }
+                  );
+                  if (updated === null && shopifyActive) {
+                    setBuyNowError('Unable to add this item to your Shopify cart. Please check availability and try again.');
+                    setBuyingNow(false);
+                    return;
+                  }
+                  if (updated && onProceedToCheckout) {
+                    await onProceedToCheckout(updated, activeUser);
+                    return;
+                  }
+                  if (updated && updated.shopify_checkout_url && isSafeHttpsUrl(updated.shopify_checkout_url)) {
+                    window.location.assign(updated.shopify_checkout_url);
+                    return;
+                  }
+                  if (updated && updated.items.length > 0 && isShopifyStorefrontConfigured()) {
+                    const { checkoutUrl } = await getOrCreateShopifyCheckoutUrl(
+                      updated,
+                      shopifyProducts || [product],
+                      0,
+                      activeUser?.email ? { email: activeUser.email, countryCode: 'PK' } : undefined
+                    );
+                    window.location.assign(checkoutUrl);
+                    return;
+                  }
+                  navigate({ page: 'checkout' });
+                } catch (err) {
+                  setBuyNowError(
+                    err instanceof Error
+                      ? err.message
+                      : 'Unable to open Shopify checkout. Please try again.'
+                  );
+                  setBuyingNow(false);
                 }
-                navigate({ page: 'checkout' });
               }}
               className="h-12 px-6 bg-[#130D0A] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#2E2019] disabled:opacity-45 transition-colors"
             >
-              Buy Now
+              {buyingNow ? 'Redirecting...' : 'Buy Now'}
             </button>
 
             <button
@@ -511,6 +564,15 @@ export function ProductDetailPage({
               <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-[#4A1019] text-[#4A1019]' : ''}`} />
             </button>
           </div>
+
+          {buyNowError && (
+            <div
+              role="alert"
+              className="p-3 bg-red-50 border border-red-200 text-xs text-red-800 leading-relaxed"
+            >
+              {buyNowError}
+            </div>
+          )}
 
           {product.category_slug === 'decor' && (
             <a
@@ -530,7 +592,7 @@ export function ProductDetailPage({
           <div className="grid grid-cols-3 gap-3 pt-4 border-t border-[#130D0A]/10 text-xs text-[#130D0A]/75">
             <div className="flex items-center gap-2 bg-white p-3 border border-[#130D0A]/10">
               <Truck className="w-4 h-4 text-[#4A1019] shrink-0" />
-              <span>Free Shipping</span>
+              <span>Rs. 300 Shipping</span>
             </div>
             <div className="flex items-center gap-2 bg-white p-3 border border-[#130D0A]/10">
               <ShieldCheck className="w-4 h-4 text-[#4A1019] shrink-0" />
@@ -571,7 +633,7 @@ export function ProductDetailPage({
               {tab === 'description' && <p>{product.description}</p>}
               {tab === 'shipping' && (
                 <p>
-                  Complimentary insured nationwide delivery across Lahore, Karachi, Islamabad, Rawalpindi, Faisalabad, Multan, and all major Pakistani cities within 2–4 business days. Unopened items qualify for 7-day easy returns.
+                  Flat Rs. 300 insured nationwide delivery across Lahore, Karachi, Islamabad, Rawalpindi, Faisalabad, Multan, and all major Pakistani cities within 2–4 business days (confirmed at Shopify checkout). Unopened items qualify for 7-day easy returns.
                 </p>
               )}
               {tab === 'reviews' && (

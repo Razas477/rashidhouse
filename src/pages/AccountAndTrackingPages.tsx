@@ -4,7 +4,13 @@ import { PackageCheck, LogOut, ShieldCheck } from 'lucide-react';
 import type { AppRoute, Order, OrderItem, Product, UserProfile } from '../types';
 import { apiFetch, formatPKR, setUserToken } from '../lib/api';
 import { handleLinkClick, routeToPath } from '../lib/routing';
-import { signInWithGoogle, signOutFirebase } from '../firebase';
+import {
+  registerWithEmail,
+  sendFirebasePasswordReset,
+  signInWithEmail,
+  signInWithGoogle,
+  signOutFirebase,
+} from '../firebase';
 import {
   ensureUserPrivateProfile,
   fetchUserOrdersFromFirestore,
@@ -12,7 +18,38 @@ import {
   updateUserPrivateProfile,
 } from '../lib/firebaseStore';
 import { ProductCard } from '../components/ProductCard';
-import { getShopifyCustomerAccountUrl } from '../lib/shopify';
+
+function formatAuthError(err: unknown, fallback: string): string {
+  const code =
+    typeof (err as { code?: unknown })?.code === 'string'
+      ? (err as { code: string }).code
+      : '';
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'Invalid email address or password.';
+    case 'auth/invalid-email':
+      return 'Please enter a valid email address.';
+    case 'auth/email-already-in-use':
+      return 'An account with this email already exists. Please sign in instead.';
+    case 'auth/weak-password':
+      return 'Password must be at least 6 characters long.';
+    case 'auth/too-many-requests':
+      return 'Too many attempts. Please wait a few minutes and try again.';
+    case 'auth/user-disabled':
+      return 'This account has been disabled. Please contact support.';
+    case 'auth/operation-not-allowed':
+      return 'Email/password sign-in is not enabled in Firebase Console yet. Please use Continue with Google or enable Email/Password in Firebase Authentication.';
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return 'Google sign-in popup was closed. Please try again.';
+    default: {
+      const msg = err instanceof Error ? err.message : '';
+      return msg && !msg.includes('Request failed (404)') ? msg : fallback;
+    }
+  }
+}
 
 interface AuthPagesProps {
   mode: 'login' | 'register';
@@ -25,45 +62,55 @@ export function AuthPages({ mode, onAuthSuccess, navigate }: AuthPagesProps) {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
-  const [forgotMode, setForgotMode] = useState<'none' | 'request' | 'reset'>('none');
-  const [resetCode, setResetCode] = useState('');
-  const [demoCode, setDemoCode] = useState('');
+  const [forgotMode, setForgotMode] = useState<'none' | 'request'>('none');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  async function buildAndSyncProfile(fbUser: User, extraPhone = '', extraName = ''): Promise<UserProfile> {
+    const fallbackProfile: UserProfile = {
+      id: 1,
+      uid: fbUser.uid,
+      full_name: extraName || fbUser.displayName || fbUser.email?.split('@')[0] || 'Patron',
+      email: fbUser.email || '',
+      phone: extraPhone,
+      address: '',
+      city: '',
+      province: 'Punjab',
+    };
+    if (!fbUser.emailVerified) {
+      return fallbackProfile;
+    }
+    try {
+      const profile = await ensureUserPrivateProfile(fbUser);
+      if (extraPhone && !profile.phone) {
+        await updateUserPrivateProfile(fbUser.uid, {
+          full_name: extraName || profile.full_name,
+          phone: extraPhone,
+          address: profile.address,
+          city: profile.city,
+          province: profile.province || 'Punjab',
+        }).catch(() => {});
+        return { ...profile, full_name: extraName || profile.full_name, phone: extraPhone };
+      }
+      return profile;
+    } catch {
+      return fallbackProfile;
+    }
+  }
 
   async function handleGoogleLogin() {
     setError('');
+    setMessage('');
     setGoogleLoading(true);
     try {
       const fbUser = await signInWithGoogle();
-      try {
-        const profile = await ensureUserPrivateProfile(fbUser);
-        onAuthSuccess(profile, '');
-        navigate({ page: 'account' });
-      } catch (fsErr) {
-        const rawMsg = fsErr instanceof Error ? fsErr.message : '';
-        if (rawMsg.includes('client is offline')) {
-          onAuthSuccess(
-            {
-              id: 1,
-              uid: fbUser.uid,
-              full_name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Patron',
-              email: fbUser.email || '',
-              phone: '',
-              address: '',
-              city: '',
-              province: 'Punjab',
-            },
-            ''
-          );
-          navigate({ page: 'account' });
-        } else {
-          throw fsErr;
-        }
-      }
+      const profile = await buildAndSyncProfile(fbUser);
+      onAuthSuccess(profile, '');
+      navigate({ page: 'account' });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Google sign-in failed.');
+      setError(formatAuthError(err, 'Google sign-in failed. Please try again.'));
     } finally {
       setGoogleLoading(false);
     }
@@ -71,53 +118,50 @@ export function AuthPages({ mode, onAuthSuccess, navigate }: AuthPagesProps) {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (submitting) return;
     setError('');
     setMessage('');
+    setSubmitting(true);
     try {
       if (mode === 'register') {
-        const res = await apiFetch<{ user: UserProfile; token: string }>('/api/auth/register', {
-          method: 'POST',
-          body: JSON.stringify({ full_name: fullName, email, phone, password }),
-        });
-        onAuthSuccess(res.user, res.token);
+        const fbUser = await registerWithEmail(fullName.trim(), email.trim(), password);
+        const profile = await buildAndSyncProfile(fbUser, phone.trim(), fullName.trim());
+        onAuthSuccess(profile, '');
         navigate({ page: 'account' });
       } else {
-        const res = await apiFetch<{ user: UserProfile; token: string }>('/api/auth/login', {
-          method: 'POST',
-          body: JSON.stringify({ email, password }),
-        });
-        onAuthSuccess(res.user, res.token);
+        const fbUser = await signInWithEmail(email.trim(), password);
+        const profile = await buildAndSyncProfile(fbUser);
+        onAuthSuccess(profile, '');
         navigate({ page: 'account' });
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Authentication failed.');
+      setError(
+        formatAuthError(
+          err,
+          mode === 'register'
+            ? 'Unable to create your account. Please try again.'
+            : 'Unable to sign in. Please check your email and password.'
+        )
+      );
+    } finally {
+      setSubmitting(false);
     }
   }
 
   async function handleForgot(e: FormEvent) {
     e.preventDefault();
+    if (submitting) return;
     setError('');
-    const res = await apiFetch<{ message: string; demo_reset_code?: string }>('/api/auth/forgot-password', {
-      method: 'POST',
-      body: JSON.stringify({ email }),
-    });
-    setMessage(res.message);
-    if (res.demo_reset_code) setDemoCode(res.demo_reset_code);
-    setForgotMode('reset');
-  }
-
-  async function handleReset(e: FormEvent) {
-    e.preventDefault();
-    setError('');
+    setMessage('');
+    setSubmitting(true);
     try {
-      await apiFetch('/api/auth/reset-password', {
-        method: 'POST',
-        body: JSON.stringify({ email, reset_code: resetCode, new_password: password }),
-      });
+      await sendFirebasePasswordReset(email.trim());
       setForgotMode('none');
-      setMessage('Password updated. You may now sign in.');
+      setMessage('A password reset link has been sent to your email address. Please check your inbox and spam folder.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Reset failed.');
+      setError(formatAuthError(err, 'Unable to send password reset email.'));
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -141,7 +185,7 @@ export function AuthPages({ mode, onAuthSuccess, navigate }: AuthPagesProps) {
           <div className="space-y-4">
             <button
               type="button"
-              disabled={googleLoading}
+              disabled={googleLoading || submitting}
               onClick={handleGoogleLogin}
               className="w-full py-3 border border-[#130D0A]/25 bg-[#F7F0E6] text-[#130D0A] text-xs font-semibold uppercase tracking-wider hover:border-[#4A1019] transition-colors flex items-center justify-center gap-2.5 disabled:opacity-50"
             >
@@ -157,59 +201,35 @@ export function AuthPages({ mode, onAuthSuccess, navigate }: AuthPagesProps) {
 
         {forgotMode === 'request' ? (
           <form onSubmit={handleForgot} className="space-y-4">
+            <p className="text-xs text-[#130D0A]/70">
+              Enter your registered email address and we will send you a secure password reset link.
+            </p>
             <input
               type="email"
               required
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="Registered Email Address"
               className="w-full border border-[#130D0A]/20 px-3.5 py-2.5 text-sm"
             />
-            <button
-              type="submit"
-              className="w-full py-3 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider"
-            >
-              Issue Reset Code
-            </button>
-            <button
-              type="button"
-              onClick={() => setForgotMode('none')}
-              className="text-xs text-[#130D0A]/70 hover:underline"
-            >
-              Back to Sign In
-            </button>
-          </form>
-        ) : forgotMode === 'reset' ? (
-          <form onSubmit={handleReset} className="space-y-4">
-            {message && <p className="text-xs text-[#4A1019] bg-[#F7F0E6] p-3">{message}</p>}
-            {demoCode && (
-              <p className="text-xs font-mono bg-[#130D0A] text-[#C49A59] p-3">
-                Reset Code: {demoCode}
-              </p>
-            )}
-            <input
-              type="text"
-              required
-              value={resetCode}
-              onChange={(e) => setResetCode(e.target.value)}
-              placeholder="Enter Reset Code"
-              className="w-full border border-[#130D0A]/20 px-3.5 py-2.5 text-sm"
-            />
-            <input
-              type="password"
-              required
-              minLength={8}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="New Password (min 8 chars)"
-              className="w-full border border-[#130D0A]/20 px-3.5 py-2.5 text-sm"
-            />
             {error && <p className="text-xs text-red-700">{error}</p>}
             <button
               type="submit"
-              className="w-full py-3 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider"
+              disabled={submitting}
+              className="w-full py-3 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider disabled:opacity-55"
             >
-              Update Password
+              {submitting ? 'Sending...' : 'Send Reset Link'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setError('');
+                setForgotMode('none');
+              }}
+              className="text-xs text-[#130D0A]/70 hover:underline"
+            >
+              Back to Sign In
             </button>
           </form>
         ) : (
@@ -220,6 +240,7 @@ export function AuthPages({ mode, onAuthSuccess, navigate }: AuthPagesProps) {
                 <input
                   type="text"
                   required
+                  autoComplete="name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Full Name"
@@ -228,6 +249,7 @@ export function AuthPages({ mode, onAuthSuccess, navigate }: AuthPagesProps) {
                 <input
                   type="tel"
                   required
+                  autoComplete="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="Phone Number (03XX-XXXXXXX)"
@@ -238,6 +260,7 @@ export function AuthPages({ mode, onAuthSuccess, navigate }: AuthPagesProps) {
             <input
               type="email"
               required
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="Email Address"
@@ -246,18 +269,26 @@ export function AuthPages({ mode, onAuthSuccess, navigate }: AuthPagesProps) {
             <input
               type="password"
               required
-              minLength={8}
+              minLength={6}
+              autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Password (min 8 characters)"
+              placeholder="Password (min 6 characters)"
               className="w-full border border-[#130D0A]/20 px-3.5 py-2.5 text-sm"
             />
             {error && <p className="text-xs text-red-700">{error}</p>}
             <button
               type="submit"
-              className="w-full py-3.5 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11]"
+              disabled={submitting || googleLoading}
+              className="w-full py-3.5 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] disabled:opacity-55"
             >
-              {mode === 'register' ? 'Create Account' : 'Sign In'}
+              {submitting
+                ? mode === 'register'
+                  ? 'Creating Account...'
+                  : 'Signing In...'
+                : mode === 'register'
+                ? 'Create Account'
+                : 'Sign In'}
             </button>
 
             <div className="flex items-center justify-between text-xs pt-2">
@@ -265,7 +296,11 @@ export function AuthPages({ mode, onAuthSuccess, navigate }: AuthPagesProps) {
                 <>
                   <button
                     type="button"
-                    onClick={() => setForgotMode('request')}
+                    onClick={() => {
+                      setError('');
+                      setMessage('');
+                      setForgotMode('request');
+                    }}
                     className="text-[#4A1019] hover:underline"
                   >
                     Forgot Password?
@@ -289,21 +324,6 @@ export function AuthPages({ mode, onAuthSuccess, navigate }: AuthPagesProps) {
               )}
             </div>
           </form>
-        )}
-        {getShopifyCustomerAccountUrl() && (
-          <div className="pt-4 border-t border-[#130D0A]/10 text-center space-y-2">
-            <p className="text-xs text-[#130D0A]/65">
-              Ordered through Shopify Checkout?
-            </p>
-            <a
-              href={getShopifyCustomerAccountUrl()!}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-block w-full py-2.5 px-4 border border-[#C49A59] bg-[#FAF5EE] text-[#130D0A] text-xs font-semibold uppercase tracking-wider hover:bg-[#C49A59]/20"
-            >
-              Sign In with Shopify Account
-            </a>
-          </div>
         )}
       </div>
     </div>
@@ -338,19 +358,19 @@ export function AccountPage({
   useEffect(() => {
     if (!user && !firebaseUser) return;
 
-    if (firebaseUser && firebaseUser.emailVerified) {
+    if (firebaseUser) {
       setFullName(user?.full_name || firebaseUser.displayName || '');
       setPhone(user?.phone || '');
       setAddress(user?.address || '');
       setCity(user?.city || '');
       setProvince(user?.province || 'Punjab');
-      if (firestoreSeeded) {
+      if (firebaseUser.emailVerified && firestoreSeeded) {
         fetchUserOrdersFromFirestore(firebaseUser.uid).then(setOrders);
-        return;
       }
+      return;
     }
 
-    if (user) {
+    if (user && !firebaseUser) {
       apiFetch<{ user: UserProfile; orders: Order[] }>('/api/account/me', { authKind: 'user' })
         .then((res) => {
           setOrders(res.orders);
@@ -407,6 +427,11 @@ export function AccountPage({
   async function saveProfile(e: FormEvent) {
     e.preventDefault();
     setSavedMsg('');
+    if (firebaseUser && !firebaseUser.emailVerified) {
+      setSavedMsg('Please verify your email address using the link we sent you before saving profile details.');
+      return;
+    }
+
     if (firebaseUser && firebaseUser.emailVerified) {
       await updateUserPrivateProfile(firebaseUser.uid, {
         full_name: fullName,
@@ -441,8 +466,9 @@ export function AccountPage({
   async function logout() {
     if (firebaseUser) {
       await signOutFirebase().catch(() => {});
+    } else {
+      await apiFetch('/api/auth/logout', { method: 'POST', authKind: 'user' }).catch(() => {});
     }
-    await apiFetch('/api/auth/logout', { method: 'POST', authKind: 'user' }).catch(() => {});
     setUserToken(null);
     onUserUpdated(null);
     navigate({ page: 'home' });
@@ -460,16 +486,6 @@ export function AccountPage({
           <h1 className="font-serif text-3xl font-semibold">Welcome, {displayName}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-3 self-start">
-          {getShopifyCustomerAccountUrl() && (
-            <a
-              href={getShopifyCustomerAccountUrl()!}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-5 py-2.5 border border-[#C49A59] bg-[#FAF5EE] text-[#130D0A] text-xs font-semibold uppercase tracking-wider hover:bg-[#C49A59]/20 inline-flex items-center gap-2 transition-colors"
-            >
-              <span>Shopify Orders &amp; Account</span>
-            </a>
-          )}
           {isAdmin && (
             <button
               type="button"
@@ -494,6 +510,11 @@ export function AccountPage({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         <form onSubmit={saveProfile} className="lg:col-span-5 bg-white border border-[#130D0A]/10 p-6 space-y-4 h-fit">
           <h2 className="font-serif text-xl font-semibold">Profile Details</h2>
+          {firebaseUser && !firebaseUser.emailVerified && (
+            <p className="text-xs text-[#4A1019] bg-[#FAF5EE] border border-[#C49A59]/35 px-3 py-2">
+              Please verify your email address ({firebaseUser.email}) using the link we sent to unlock saved profile details and order history.
+            </p>
+          )}
           <input
             type="text"
             required
@@ -545,23 +566,94 @@ export function AccountPage({
         <div className="lg:col-span-7 bg-white border border-[#130D0A]/10 p-6 space-y-4">
           <h2 className="font-serif text-xl font-semibold">My Orders ({orders.length})</h2>
           {orders.length === 0 ? (
-            <p className="text-sm text-[#130D0A]/65">You have not placed any orders yet.</p>
+            <p className="text-sm text-[#130D0A]/65">
+              You have not placed any orders linked to this account yet. Orders completed after signing in with Google appear here automatically once confirmed.
+            </p>
           ) : (
             <div className="space-y-4">
-              {orders.map((order) => (
-                <div key={order.docId || order.id} className="border border-[#130D0A]/10 p-4 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                    <span className="font-semibold tabular-nums">{order.order_number}</span>
-                    <span className="text-xs text-[#4A1019] font-semibold uppercase tracking-wider">
-                      {order.order_status}
-                    </span>
-                    <span className="font-semibold tabular-nums">{formatPKR(order.total_amount)}</span>
+              {orders.map((order) => {
+                const trackingUrl =
+                  order.shopify_tracking_url && /^https:\/\//i.test(order.shopify_tracking_url)
+                    ? order.shopify_tracking_url
+                    : order.tcs_tracking_number
+                    ? `https://www.tcsexpress.com/track/${encodeURIComponent(order.tcs_tracking_number)}`
+                    : null;
+                return (
+                  <div
+                    key={order.docId || order.id}
+                    className="border border-[#130D0A]/12 p-4 space-y-3 bg-[#FAF5EE]/35"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                      <span className="font-serif font-semibold tabular-nums text-[#130D0A]">
+                        {order.order_number || 'Order'}
+                      </span>
+                      <span className="text-[11px] text-[#4A1019] font-semibold uppercase tracking-wider px-2 py-0.5 bg-[#4A1019]/10">
+                        {order.order_status}
+                      </span>
+                      <span className="font-semibold tabular-nums text-[#130D0A]">
+                        {formatPKR(order.total_amount)}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#130D0A]/65">
+                      <span>
+                        {[
+                          order.payment_method,
+                          order.payment_status,
+                          order.city,
+                          order.created_at ? order.created_at.slice(0, 10) : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                      {order.shopify_fulfillment_status && (
+                        <span className="uppercase tracking-wider text-[10px] font-medium">
+                          {order.shopify_fulfillment_status.replace(/_/g, ' ')}
+                        </span>
+                      )}
+                    </div>
+
+                    {order.items && order.items.length > 0 && (
+                      <div className="border-t border-[#130D0A]/10 pt-2 space-y-1">
+                        {order.items.map((item) => (
+                          <div
+                            key={item.docId || item.id}
+                            className="flex justify-between gap-2 text-xs text-[#130D0A]/80"
+                          >
+                            <span className="truncate">
+                              {item.product_name} × {item.quantity}
+                            </span>
+                            {item.line_total > 0 && (
+                              <span className="tabular-nums shrink-0 font-medium">
+                                {formatPKR(item.line_total)}
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {(order.tcs_tracking_number || trackingUrl) && (
+                      <div className="border-t border-[#130D0A]/10 pt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="text-[#130D0A]/70">
+                          Courier Tracking ({order.tcs_courier || 'TCS'})
+                          {order.tcs_tracking_number ? `: CN #${order.tcs_tracking_number}` : ''}
+                        </span>
+                        {trackingUrl && (
+                          <a
+                            href={trackingUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-semibold text-[#4A1019] uppercase tracking-wider hover:underline"
+                          >
+                            Track Parcel
+                          </a>
+                        )}
+                      </div>
+                    )}
                   </div>
-                  <div className="text-xs text-[#130D0A]/65">
-                    {order.payment_method} · {order.payment_status} · {order.city}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

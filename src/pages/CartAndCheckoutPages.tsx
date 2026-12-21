@@ -1,21 +1,25 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import type { User } from 'firebase/auth';
-import { Minus, Plus, Trash2, CheckCircle2, ArrowLeft } from 'lucide-react';
-import type { AppRoute, CartState, Order, OrderItem, Product, UserProfile } from '../types';
-import { apiFetch, formatPKR } from '../lib/api';
-import { handleLinkClick, routeToPath } from '../lib/routing';
-import { placeFirestoreOrder } from '../lib/firebaseStore';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import {
-  createShopifyCheckoutFromCartItems,
-  isSafeHttpsUrl,
-  isShopifyStorefrontConfigured,
-} from '../lib/shopify';
+  ArrowLeft,
+  Banknote,
+  Lock,
+  Minus,
+  Plus,
+  ShieldCheck,
+  Trash2,
+  Truck,
+} from 'lucide-react';
+import type { AppRoute, CartState, Product } from '../types';
+import { formatPKR } from '../lib/api';
+import { handleLinkClick, routeToPath } from '../lib/routing';
+import { isShopifyStorefrontConfigured } from '../lib/shopify';
 
 interface CartPageProps {
   cart: CartState;
   shopifyActive?: boolean;
   onApplyDiscount?: (code: string) => Promise<void>;
   onRemoveDiscount?: () => Promise<void>;
+  onCheckout?: () => Promise<void>;
   onUpdateQty: (id: number, qty: number) => void;
   onRemove: (id: number) => void;
   navigate: (route: AppRoute) => void;
@@ -26,6 +30,7 @@ export function CartPage({
   shopifyActive,
   onApplyDiscount,
   onRemoveDiscount,
+  onCheckout,
   onUpdateQty,
   onRemove,
   navigate,
@@ -33,6 +38,9 @@ export function CartPage({
   const [discountInput, setDiscountInput] = useState('');
   const [discountMsg, setDiscountMsg] = useState('');
   const [applyingDiscount, setApplyingDiscount] = useState(false);
+  const [redirecting, setRedirecting] = useState(false);
+  const [checkoutError, setCheckoutError] = useState('');
+  const inFlightRef = useRef(false);
 
   async function handleDiscountSubmit(e: FormEvent) {
     e.preventDefault();
@@ -48,6 +56,29 @@ export function CartPage({
       setApplyingDiscount(false);
     }
   }
+
+  async function handleCheckoutClick() {
+    if (!onCheckout) {
+      navigate({ page: 'checkout' });
+      return;
+    }
+    if (inFlightRef.current || redirecting) return;
+    inFlightRef.current = true;
+    setRedirecting(true);
+    setCheckoutError('');
+    try {
+      await onCheckout();
+    } catch (err) {
+      setCheckoutError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to open Shopify checkout. Please try again.'
+      );
+      inFlightRef.current = false;
+      setRedirecting(false);
+    }
+  }
+
   return (
     <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-12">
       <h1 className="font-serif text-3xl sm:text-4xl font-semibold mb-8">Your Shopping Bag</h1>
@@ -141,16 +172,21 @@ export function CartPage({
                 <span className="text-[#130D0A]/70">Subtotal</span>
                 <span className="font-semibold tabular-nums">{formatPKR(cart.subtotal)}</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-[#130D0A]/70">Nationwide Shipping</span>
-                <span className="font-semibold text-[#4A1019] tabular-nums">
-                  {cart.shipping_fee === 0 ? 'Free' : formatPKR(cart.shipping_fee)}
+              <div className="flex justify-between gap-3">
+                <span className="text-[#130D0A]/70">Shipping (Pakistan)</span>
+                <span className="text-xs font-medium text-[#4A1019] text-right">
+                  {shopifyActive
+                    ? 'Confirmed at Shopify checkout'
+                    : 'Flat Rs. 300 at checkout'}
                 </span>
               </div>
               <div className="pt-3 border-t border-[#130D0A]/10 flex justify-between text-base font-bold">
-                <span>Total</span>
-                <span className="tabular-nums">{formatPKR(cart.total)}</span>
+                <span>Estimated Subtotal</span>
+                <span className="tabular-nums">{formatPKR(cart.subtotal)}</span>
               </div>
+              <p className="text-[11px] text-[#130D0A]/60 leading-relaxed">
+                Final shipping (flat Rs. 300 across Pakistan when configured in Shopify), discount codes, and Cash on Delivery (COD) are confirmed securely at Shopify checkout.
+              </p>
             </div>
             {shopifyActive && onApplyDiscount && (
               <div className="space-y-2 pt-2 border-t border-[#130D0A]/10">
@@ -199,22 +235,25 @@ export function CartPage({
                 )}
               </div>
             )}
-            {cart.shopify_checkout_url && /^https:\/\//i.test(cart.shopify_checkout_url) ? (
-              <a
-                href={cart.shopify_checkout_url}
-                className="block text-center w-full py-3.5 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] transition-colors"
+
+            {checkoutError && (
+              <div
+                role="alert"
+                className="p-3 bg-red-50 border border-red-200 text-xs text-red-800 leading-relaxed"
               >
-                Proceed to Checkout
-              </a>
-            ) : (
-              <a
-                href={routeToPath({ page: 'checkout' })}
-                onClick={(e) => handleLinkClick(e, { page: 'checkout' }, navigate)}
-                className="block text-center w-full py-3.5 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] transition-colors"
-              >
-                Proceed to Checkout
-              </a>
+                {checkoutError}
+              </div>
             )}
+
+            <button
+              type="button"
+              disabled={redirecting}
+              onClick={handleCheckoutClick}
+              className="w-full py-3.5 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] disabled:opacity-60 transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>{redirecting ? 'Redirecting to Shopify...' : 'Proceed to Shopify Checkout'}</span>
+            </button>
             <a
               href={routeToPath({ page: 'perfumes' })}
               onClick={(e) => handleLinkClick(e, { page: 'perfumes' }, navigate)}
@@ -232,495 +271,202 @@ export function CartPage({
 
 interface CheckoutPageProps {
   cart: CartState;
-  user: UserProfile | null;
-  firebaseUser?: User | null;
-  firestoreSeeded?: boolean;
   shopifyActive?: boolean;
   catalogProducts?: Product[];
-  settings: Record<string, string>;
-  onShopifyCartCreated?: (nextCart: CartState) => void;
-  onOrderComplete: () => Promise<void>;
+  onCheckout: () => Promise<void>;
   navigate: (route: AppRoute) => void;
 }
 
-const PAKISTAN_PROVINCES = [
-  'Punjab',
-  'Sindh',
-  'Islamabad Capital Territory',
-  'Khyber Pakhtunkhwa',
-  'Balochistan',
-  'Gilgit-Baltistan',
-  'Azad Jammu & Kashmir',
-];
-
 export function CheckoutPage({
   cart,
-  user,
-  firebaseUser,
-  firestoreSeeded,
   shopifyActive,
   catalogProducts = [],
-  settings,
-  onShopifyCartCreated,
-  onOrderComplete,
+  onCheckout,
   navigate,
 }: CheckoutPageProps) {
-  const [fullName, setFullName] = useState(user?.full_name || '');
-  const [phone, setPhone] = useState(user?.phone || '');
-  const [email, setEmail] = useState(user?.email || '');
-  const [address, setAddress] = useState(user?.address || '');
-  const [city, setCity] = useState(user?.city || '');
-  const [province, setProvince] = useState(user?.province || 'Punjab');
-  const [paymentMethod, setPaymentMethod] = useState('Cash on Delivery');
-  const [notes, setNotes] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [redirecting, setRedirecting] = useState(false);
   const [error, setError] = useState('');
-  const [confirmed, setConfirmed] = useState<{ order: Order; items: OrderItem[] } | null>(null);
-  const shopifyConfigured = Boolean(shopifyActive) || isShopifyStorefrontConfigured();
+  const inFlightRef = useRef(false);
 
-  useEffect(() => {
-    if (!user) return;
-    setFullName((prev) => prev || user.full_name || '');
-    setPhone((prev) => prev || user.phone || '');
-    setEmail((prev) => prev || user.email || '');
-    setAddress((prev) => prev || user.address || '');
-    setCity((prev) => prev || user.city || '');
-    if (user.province) setProvince(user.province);
-  }, [user]);
+  const summaryLines = useMemo(() => {
+    return cart.items.map((item) => {
+      const matchedProd = catalogProducts.find(
+        (p) =>
+          (item.shopify_variant_id &&
+            (p.shopify_variant_id === item.shopify_variant_id ||
+              (p.shopify_variants || []).some((v) => v.id === item.shopify_variant_id))) ||
+          p.slug.toLowerCase() === item.slug.toLowerCase() ||
+          p.id === item.product_id
+      );
+      const matchedVariant = item.shopify_variant_id
+        ? matchedProd?.shopify_variants?.find((v) => v.id === item.shopify_variant_id)
+        : undefined;
+      const unitPrice = matchedVariant?.price ?? matchedProd?.price ?? item.price;
+      return {
+        ...item,
+        unitPrice,
+        lineTotal: unitPrice * item.quantity,
+      };
+    });
+  }, [cart.items, catalogProducts]);
 
-  async function handleStartShopifyCheckout() {
+  const subtotal = useMemo(
+    () => summaryLines.reduce((sum, l) => sum + l.lineTotal, 0),
+    [summaryLines]
+  );
+
+  async function handleProceedToShopify() {
+    if (inFlightRef.current || redirecting) return;
     setError('');
-    if (cart.shopify_checkout_url && isSafeHttpsUrl(cart.shopify_checkout_url)) {
-      window.location.assign(cart.shopify_checkout_url);
+    if (cart.items.length === 0) {
+      setError('Your shopping bag is empty.');
       return;
     }
-    setSubmitting(true);
+    inFlightRef.current = true;
+    setRedirecting(true);
     try {
-      const fee = Number(settings.shipping_fee_pkr || 0);
-      const updated = await createShopifyCheckoutFromCartItems(cart.items, catalogProducts, fee, {
-        email: email || user?.email || undefined,
-      });
-      onShopifyCartCreated?.(updated);
-      if (updated.shopify_checkout_url && isSafeHttpsUrl(updated.shopify_checkout_url)) {
-        window.location.assign(updated.shopify_checkout_url);
-        return;
-      }
-      throw new Error('Shopify did not return a valid hosted checkout URL.');
+      await onCheckout();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to start Shopify checkout.');
-    } finally {
-      setSubmitting(false);
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to open Shopify checkout. Please try again.'
+      );
+      inFlightRef.current = false;
+      setRedirecting(false);
     }
   }
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    setError('');
-    setSubmitting(true);
-    try {
-      // Never hit legacy /api/orders when Shopify Headless is configured — use Shopify hosted checkoutUrl.
-      if (shopifyConfigured) {
-        await handleStartShopifyCheckout();
-        return;
-      }
-
-      if (firebaseUser && firebaseUser.emailVerified && firestoreSeeded) {
-        const res = await placeFirestoreOrder({
-          uid: firebaseUser.uid,
-          cart,
-          full_name: fullName,
-          phone,
-          email,
-          address,
-          city,
-          province,
-          payment_method: paymentMethod,
-          notes,
-        });
-        setConfirmed(res);
-        await onOrderComplete();
-        return;
-      }
-
-      const res = await apiFetch<{ order: Order; items: OrderItem[] }>('/api/orders', {
-        method: 'POST',
-        body: JSON.stringify({
-          full_name: fullName,
-          phone,
-          email,
-          address,
-          city,
-          province,
-          payment_method: paymentMethod,
-          notes,
-        }),
-      });
-      setConfirmed(res);
-      await onOrderComplete();
-    } catch (err) {
-      const rawMsg = err instanceof Error ? err.message : 'Unable to place order.';
-      if (rawMsg.includes('(404)')) {
-        setError(
-          'Online checkout is not connected yet. Add VITE_SHOPIFY_STORE_DOMAIN and VITE_SHOPIFY_STOREFRONT_ACCESS_TOKEN in your host settings to redirect orders to Shopify Checkout.'
-        );
-      } else {
-        setError(rawMsg);
-      }
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  if (confirmed) {
-    const { order, items } = confirmed;
-    return (
-      <div className="max-w-3xl mx-auto px-4 py-14">
-        <div className="bg-white border border-[#130D0A]/15 p-8 sm:p-10 space-y-6">
-          <div className="flex items-center gap-3 text-[#4A1019]">
-            <CheckCircle2 className="w-8 h-8 shrink-0" />
-            <div>
-              <p className="text-xs uppercase tracking-[0.2em]">Order Confirmed</p>
-              <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-[#130D0A]">
-                Thank you, {order.full_name}
-              </h1>
-            </div>
-          </div>
-
-          <div className="bg-[#F7F0E6] p-5 border border-[#130D0A]/10 grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
-            <div>
-              <p className="text-xs text-[#130D0A]/60">Order Number</p>
-              <p className="font-semibold tabular-nums">{order.order_number}</p>
-            </div>
-            <div>
-              <p className="text-xs text-[#130D0A]/60">Payment Method</p>
-              <p className="font-semibold">{order.payment_method}</p>
-            </div>
-            <div>
-              <p className="text-xs text-[#130D0A]/60">Status</p>
-              <p className="font-semibold text-[#4A1019]">{order.order_status}</p>
-            </div>
-          </div>
-
-          {order.payment_method !== 'Cash on Delivery' && (
-            <div className="p-4 bg-[#4A1019]/5 border border-[#4A1019]/25 text-xs text-[#130D0A]/80 leading-relaxed">
-              <strong>Manual Transfer Verification Notice:</strong> Online payment gateways are not automated in this storefront. Your order is saved as <em>Awaiting Verification</em> — {settings.bank_transfer_instructions}
-            </div>
-          )}
-
-          <div className="divide-y divide-[#130D0A]/10 border-t border-b border-[#130D0A]/10">
-            {items.map((item) => (
-              <div key={item.id} className="py-3 flex justify-between text-sm">
-                <span>
-                  {item.product_name} × {item.quantity}
-                </span>
-                <span className="font-semibold tabular-nums">{formatPKR(item.line_total)}</span>
-              </div>
-            ))}
-          </div>
-
-          <div className="flex justify-between items-center text-lg font-bold">
-            <span>Total Payable</span>
-            <span className="tabular-nums">{formatPKR(order.total_amount)}</span>
-          </div>
-
-          <div className="flex flex-wrap gap-3 pt-2">
-            <a
-              href={routeToPath({ page: 'track' })}
-              onClick={(e) => handleLinkClick(e, { page: 'track' }, navigate)}
-              className="px-6 py-3 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider"
-            >
-              Track Order Status
-            </a>
-            <a
-              href={routeToPath({ page: 'home' })}
-              onClick={(e) => handleLinkClick(e, { page: 'home' }, navigate)}
-              className="px-6 py-3 border border-[#130D0A]/25 text-xs font-semibold uppercase tracking-wider"
-            >
-              Return Home
-            </a>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (
-    cart.items.length > 0 &&
-    ((cart.shopify_checkout_url && isSafeHttpsUrl(cart.shopify_checkout_url)) || shopifyConfigured)
-  ) {
-    const hasDirectUrl = Boolean(cart.shopify_checkout_url && isSafeHttpsUrl(cart.shopify_checkout_url));
-    return (
-      <div className="max-w-2xl mx-auto px-4 py-14">
-        <div className="bg-white border border-[#130D0A]/15 p-8 sm:p-10 space-y-6">
-          <div className="space-y-1">
-            <p className="text-xs uppercase tracking-[0.2em] text-[#4A1019]">Secure Checkout</p>
-            <h1 className="font-serif text-3xl font-semibold">Complete Your Order</h1>
-            <p className="text-sm text-[#130D0A]/70">
-              You will be redirected to Shopify&apos;s encrypted checkout to confirm shipping, discount codes, and the payment methods enabled in your Shopify store.
-            </p>
-          </div>
-          <div className="divide-y divide-[#130D0A]/10 border-t border-b border-[#130D0A]/10">
-            {cart.items.map((item) => (
-              <div key={item.id} className="py-3 flex justify-between text-sm">
-                <span>
-                  {item.name}
-                  {item.variant_title ? ` (${item.variant_title})` : ''} × {item.quantity}
-                </span>
-                <span className="font-semibold tabular-nums">
-                  {formatPKR(item.price * item.quantity)}
-                </span>
-              </div>
-            ))}
-          </div>
-          <div className="flex justify-between items-center text-lg font-bold">
-            <span>Total</span>
-            <span className="tabular-nums">{formatPKR(cart.total)}</span>
-          </div>
-          {error && (
-            <div className="p-3.5 bg-red-50 border border-red-200 text-xs text-red-800 leading-relaxed">
-              {error}
-            </div>
-          )}
-          <div className="flex flex-wrap gap-3">
-            {hasDirectUrl ? (
-              <a
-                href={cart.shopify_checkout_url!}
-                className="flex-1 text-center py-3.5 px-6 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] transition-colors"
-              >
-                Continue to Shopify Checkout
-              </a>
-            ) : (
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={handleStartShopifyCheckout}
-                className="flex-1 text-center py-3.5 px-6 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] disabled:opacity-50 transition-colors"
-              >
-                {submitting ? 'Preparing Shopify Checkout...' : 'Continue to Shopify Checkout'}
-              </button>
-            )}
-            <a
-              href={routeToPath({ page: 'cart' })}
-              onClick={(e) => handleLinkClick(e, { page: 'cart' }, navigate)}
-              className="py-3.5 px-6 border border-[#130D0A]/25 text-xs font-semibold uppercase tracking-wider hover:bg-[#F7F0E6]"
-            >
-              Back to Bag
-            </a>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const configured = shopifyActive || isShopifyStorefrontConfigured();
 
   return (
-    <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-12">
-      <h1 className="font-serif text-3xl sm:text-4xl font-semibold mb-8">Checkout</h1>
-
-      {cart.items.length === 0 ? (
-        <div className="bg-white border border-[#130D0A]/10 p-10 text-center space-y-4">
-          <p className="font-serif text-xl">Your shopping bag is empty</p>
-          <a
-            href={routeToPath({ page: 'perfumes' })}
-            onClick={(e) => handleLinkClick(e, { page: 'perfumes' }, navigate)}
-            className="inline-block px-6 py-3 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider"
-          >
-            Browse Perfumes
-          </a>
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
+      <div className="bg-white border border-[#130D0A]/15 p-7 sm:p-10 space-y-6">
+        <div className="space-y-1.5 border-b border-[#130D0A]/10 pb-5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#4A1019]">
+            Secure Checkout
+          </p>
+          <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-[#130D0A]">
+            Complete Your Order
+          </h1>
+          <p className="text-sm text-[#130D0A]/70 leading-relaxed">
+            You will sign in with Google (if not already signed in) so your order appears in <strong>My Orders</strong>, then be redirected to Shopify&apos;s official encrypted checkout to confirm your address, shipping, and Cash on Delivery (COD) payment.
+          </p>
         </div>
-      ) : (
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-7 bg-white border border-[#130D0A]/10 p-6 sm:p-8 space-y-5">
-            <h2 className="font-serif text-xl font-semibold">Billing &amp; Delivery Details</h2>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5">
-                  Full Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Enter full name"
-                  className="w-full border border-[#130D0A]/20 px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5">
-                  Phone Number *
-                </label>
-                <input
-                  type="tel"
-                  required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="03XX-XXXXXXX"
-                  className="w-full border border-[#130D0A]/20 px-3.5 py-2.5 text-sm"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5">
-                Email Address *
-              </label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@example.com"
-                className="w-full border border-[#130D0A]/20 px-3.5 py-2.5 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5">
-                Complete Street Address *
-              </label>
-              <textarea
-                required
-                rows={2}
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="House / Street / Sector / Block"
-                className="w-full border border-[#130D0A]/20 px-3.5 py-2.5 text-sm"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5">
-                  City *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  placeholder="Lahore, Karachi, Islamabad..."
-                  className="w-full border border-[#130D0A]/20 px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5">
-                  Province *
-                </label>
-                <select
-                  value={province}
-                  onChange={(e) => setProvince(e.target.value)}
-                  className="w-full border border-[#130D0A]/20 px-3.5 py-2.5 text-sm bg-white"
-                >
-                  {PAKISTAN_PROVINCES.map((p) => (
-                    <option key={p} value={p}>
-                      {p}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5">
-                Delivery Notes (Optional)
-              </label>
-              <input
-                type="text"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Gate instructions or gift wrapping note"
-                className="w-full border border-[#130D0A]/20 px-3.5 py-2.5 text-sm"
-              />
-            </div>
+        {cart.items.length === 0 ? (
+          <div className="py-8 text-center space-y-4">
+            <p className="font-serif text-xl">Your shopping bag is empty</p>
+            <a
+              href={routeToPath({ page: 'perfumes' })}
+              onClick={(e) => handleLinkClick(e, { page: 'perfumes' }, navigate)}
+              className="inline-block px-7 py-3 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11]"
+            >
+              Continue Shopping
+            </a>
           </div>
-
-          <div className="lg:col-span-5 space-y-6">
-            <div className="bg-white border border-[#130D0A]/10 p-6 space-y-4">
-              <h2 className="font-serif text-xl font-semibold">Payment Method</h2>
-              <div className="space-y-2.5">
-                {[
-                  {
-                    id: 'Cash on Delivery',
-                    desc: 'Pay in cash upon courier delivery anywhere in Pakistan (Instant confirmation).',
-                  },
-                  {
-                    id: 'Bank Transfer',
-                    desc: 'Manual IBAN transfer — order placed as Awaiting Verification.',
-                  },
-                  {
-                    id: 'JazzCash',
-                    desc: 'Manual JazzCash transfer — order placed as Awaiting Verification.',
-                  },
-                  {
-                    id: 'Easypaisa',
-                    desc: 'Manual Easypaisa transfer — order placed as Awaiting Verification.',
-                  },
-                ].map((pm) => (
-                  <label
-                    key={pm.id}
-                    className={`block p-3.5 border cursor-pointer transition-colors ${
-                      paymentMethod === pm.id
-                        ? 'border-[#4A1019] bg-[#F7F0E6]/65'
-                        : 'border-[#130D0A]/15'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <input
-                        type="radio"
-                        name="payment"
-                        checked={paymentMethod === pm.id}
-                        onChange={() => setPaymentMethod(pm.id)}
-                        className="accent-[#4A1019]"
-                      />
-                      <span className="text-sm font-semibold">{pm.id}</span>
-                    </div>
-                    <p className="text-xs text-[#130D0A]/65 mt-1 pl-6">{pm.desc}</p>
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            <div className="bg-white border border-[#130D0A]/10 p-6 space-y-4">
-              <h2 className="font-serif text-xl font-semibold">Order Summary</h2>
-              <div className="space-y-2 text-sm max-h-48 overflow-y-auto">
-                {cart.items.map((item) => (
-                  <div key={item.id} className="flex justify-between">
-                    <span className="text-[#130D0A]/80">
-                      {item.name} × {item.quantity}
-                    </span>
-                    <span className="font-medium tabular-nums">
-                      {formatPKR(item.price * item.quantity)}
-                    </span>
+        ) : (
+          <>
+            <div className="divide-y divide-[#130D0A]/10 border-b border-[#130D0A]/10">
+              {summaryLines.map((item) => (
+                <div key={item.id} className="py-3.5 flex items-center gap-3.5 text-sm">
+                  <img
+                    src={item.image_url}
+                    alt={item.name}
+                    referrerPolicy="no-referrer"
+                    className="w-14 h-14 object-cover bg-[#F7F0E6] border border-[#130D0A]/10 shrink-0"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <p className="font-serif font-semibold text-[#130D0A] truncate">
+                      {item.name}
+                    </p>
+                    {item.variant_title && (
+                      <p className="text-xs text-[#130D0A]/55">{item.variant_title}</p>
+                    )}
+                    <p className="text-xs text-[#130D0A]/65 tabular-nums">
+                      {formatPKR(item.unitPrice)} × {item.quantity}
+                    </p>
                   </div>
-                ))}
-              </div>
-              <div className="pt-3 border-t border-[#130D0A]/10 space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-[#130D0A]/70">Shipping</span>
-                  <span className="font-medium text-[#4A1019] tabular-nums">
-                    {cart.shipping_fee === 0 ? 'Free' : formatPKR(cart.shipping_fee)}
+                  <span className="font-semibold tabular-nums shrink-0">
+                    {formatPKR(item.lineTotal)}
                   </span>
                 </div>
-                <div className="flex justify-between text-base font-bold">
-                  <span>Total</span>
-                  <span className="tabular-nums">{formatPKR(cart.total)}</span>
-                </div>
-              </div>
-
-              {error && <p className="text-xs text-red-700 font-medium">{error}</p>}
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full py-3.5 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] disabled:opacity-50 transition-colors"
-              >
-                {submitting ? 'Placing Order...' : 'Place Order'}
-              </button>
+              ))}
             </div>
-          </div>
-        </form>
-      )}
+
+            <div className="space-y-2.5 text-sm">
+              <div className="flex justify-between">
+                <span className="text-[#130D0A]/70">Subtotal</span>
+                <span className="font-semibold tabular-nums">{formatPKR(subtotal)}</span>
+              </div>
+              <div className="flex justify-between gap-3">
+                <span className="text-[#130D0A]/70">Shipping &amp; Total</span>
+                <span className="text-xs font-medium text-[#4A1019] text-right">
+                  Calculated at Shopify checkout
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-[#130D0A]/75">
+              <div className="flex items-center gap-2.5 bg-[#F7F0E6]/70 border border-[#130D0A]/10 p-3.5">
+                <Truck className="w-4 h-4 text-[#4A1019] shrink-0" />
+                <span>Pakistan Shipping (Flat Rs. 300 in Shopify)</span>
+              </div>
+              <div className="flex items-center gap-2.5 bg-[#F7F0E6]/70 border border-[#130D0A]/10 p-3.5">
+                <Banknote className="w-4 h-4 text-[#4A1019] shrink-0" />
+                <span>Cash on Delivery (COD) supported</span>
+              </div>
+            </div>
+
+            {!configured && (
+              <div
+                role="alert"
+                className="p-3.5 bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed"
+              >
+                Shopify Storefront API is not configured in this environment. Set{' '}
+                <code className="font-mono">VITE_SHOPIFY_STORE_DOMAIN</code> and{' '}
+                <code className="font-mono">VITE_SHOPIFY_STOREFRONT_ACCESS_TOKEN</code> in your deployment environment variables to enable Shopify checkout.
+              </div>
+            )}
+
+            {error && (
+              <div
+                role="alert"
+                className="p-3.5 bg-red-50 border border-red-200 text-xs text-red-800 leading-relaxed"
+              >
+                {error}
+              </div>
+            )}
+
+            <div className="flex flex-col sm:flex-row gap-3 pt-1">
+              <button
+                type="button"
+                disabled={redirecting}
+                onClick={handleProceedToShopify}
+                className="flex-1 py-4 px-6 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-[0.16em] hover:bg-[#350A11] disabled:opacity-60 transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>
+                  {redirecting ? 'Redirecting to Shopify...' : 'Continue to Shopify Checkout'}
+                </span>
+              </button>
+              <a
+                href={routeToPath({ page: 'cart' })}
+                onClick={(e) => handleLinkClick(e, { page: 'cart' }, navigate)}
+                className="py-4 px-6 border border-[#130D0A]/25 text-xs font-semibold uppercase tracking-wider hover:bg-[#F7F0E6] inline-flex items-center justify-center gap-2"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to Bag</span>
+              </a>
+            </div>
+
+            <div className="flex items-center justify-center gap-2 text-[11px] text-[#130D0A]/60 pt-1">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#4A1019] shrink-0" />
+              <span>Protected by Shopify&apos;s official encrypted checkout.</span>
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }

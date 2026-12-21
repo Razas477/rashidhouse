@@ -40,7 +40,11 @@ export function getShopifyClientConfig() {
     : storeDomain
       ? `https://${storeDomain}/account`
       : '';
-  return { storeDomain, token, apiVersion, customerAccountUrl };
+  const rawOrdersUrl = String(import.meta.env.VITE_SHOPIFY_CUSTOMER_ORDERS_URL || '').trim();
+  const customerAccountOrdersUrl = isSafeHttpsUrl(rawOrdersUrl)
+    ? rawOrdersUrl
+    : customerAccountUrl;
+  return { storeDomain, token, apiVersion, customerAccountUrl, customerAccountOrdersUrl };
 }
 
 export function getShopifyCustomerAccountDiscoveryUrls(): ShopifyCustomerAccountDiscovery | null {
@@ -99,6 +103,11 @@ export async function fetchShopifyCustomerAccountDiscovery(): Promise<ShopifyDis
 export function getShopifyCustomerAccountUrl(): string | null {
   const cfg = getShopifyClientConfig();
   return cfg.customerAccountUrl || null;
+}
+
+export function getShopifyCustomerAccountOrdersUrl(): string | null {
+  const cfg = getShopifyClientConfig();
+  return cfg.customerAccountOrdersUrl || cfg.customerAccountUrl || null;
 }
 
 export function isShopifyStorefrontConfigured(): boolean {
@@ -735,11 +744,9 @@ function mapShopifyCart(raw: RawShopifyCart, catalog: Product[] = [], shippingFe
         items.reduce((sum, i) => sum + i.price * i.quantity, 0)
     )
   );
-  const total = Math.round(
-    Number(raw.cost?.totalAmount?.amount || subtotal + (items.length > 0 ? shippingFee : 0))
-  );
   const count = raw.totalQuantity || items.reduce((sum, i) => sum + i.quantity, 0);
   const effShipping = items.length > 0 ? shippingFee : 0;
+  const total = subtotal + effShipping;
 
   return {
     items,
@@ -944,22 +951,24 @@ function findExactShopifyProductMatch(
   return null;
 }
 
-export async function createShopifyCheckoutFromCartItems(
+export function clearShopifyCartAfterOrder(): void {
+  saveStoredCartId(null);
+}
+
+export async function resolveShopifyVariantLinesForCart(
   items: CartItem[],
-  catalog: Product[] = [],
-  shippingFee = 0,
-  buyerInfo?: { email?: string; phone?: string }
-): Promise<CartState> {
+  catalog: Product[] = []
+): Promise<Array<{ variantId: string; quantity: number }>> {
   if (!isShopifyStorefrontConfigured()) {
     throw new Error(
-      'Shopify Storefront checkout is not configured yet. Add VITE_SHOPIFY_STORE_DOMAIN and VITE_SHOPIFY_STOREFRONT_ACCESS_TOKEN in your deployment environment variables.'
+      'Shopify Storefront API is not configured yet. Add VITE_SHOPIFY_STORE_DOMAIN and VITE_SHOPIFY_STOREFRONT_ACCESS_TOKEN in your deployment environment variables.'
     );
   }
   if (items.length === 0) {
     throw new Error('Your shopping bag is empty.');
   }
 
-  const lines: Array<{ merchandiseId: string; quantity: number }> = [];
+  const lines: Array<{ variantId: string; quantity: number }> = [];
   const missingProducts: string[] = [];
   const unavailableProducts: string[] = [];
   let lookupErrorDetail: string | null = null;
@@ -987,12 +996,10 @@ export async function createShopifyCheckoutFromCartItems(
   };
 
   for (const item of items) {
-    // Only trust an existing variant ID if it is a genuine Shopify ProductVariant GID.
     let variantId: string | null = isValidVariantGid(item.shopify_variant_id)
       ? item.shopify_variant_id
       : null;
 
-    // Look up SKU from local catalog metadata if the cart item doesn't carry one (never use local numeric IDs as Shopify IDs).
     const localMeta = catalog.find(
       (p) =>
         (item.slug && normalizeMatchText(p.slug) === normalizeMatchText(item.slug)) ||
@@ -1001,7 +1008,6 @@ export async function createShopifyCheckoutFromCartItems(
     );
     const preferredSku = localMeta?.sku || undefined;
 
-    // 1. Match against real Shopify products already loaded in catalog (handle -> SKU -> exact title)
     if (!variantId) {
       const matchedInCatalog = findExactShopifyProductMatch(
         { slug: item.slug, name: item.name, sku: preferredSku },
@@ -1017,7 +1023,6 @@ export async function createShopifyCheckoutFromCartItems(
       }
     }
 
-    // 2. Exact handle lookup via Storefront API
     if (!variantId && item.slug) {
       const liveByHandle = await fetchShopifyProductByHandle(item.slug, catalog);
       if (!liveByHandle && lastShopifyError) {
@@ -1033,7 +1038,6 @@ export async function createShopifyCheckoutFromCartItems(
       }
     }
 
-    // 3. Fallback: search Storefront API by exact title or SKU (plain and sku: syntax)
     if (!variantId && (item.name || preferredSku)) {
       const searchQueries = Array.from(
         new Set(
@@ -1065,7 +1069,6 @@ export async function createShopifyCheckoutFromCartItems(
       }
     }
 
-    // 4. Final fallback: fetch the published Headless catalog once in case Storefront search index lagged
     if (!variantId && !unavailableProducts.includes(item.name || item.slug) && !catalogHasRealShopifyProducts) {
       const liveCatalog = await loadLiveCatalogOnce();
       if (liveCatalog && liveCatalog.length > 0) {
@@ -1092,10 +1095,9 @@ export async function createShopifyCheckoutFromCartItems(
       missingProducts.push(item.name || item.slug);
       continue;
     }
-    lines.push({ merchandiseId: variantId, quantity: Math.max(1, Math.round(item.quantity || 1)) });
+    lines.push({ variantId, quantity: Math.max(1, Math.min(20, Math.round(item.quantity || 1))) });
   }
 
-  // Never silently create an incomplete cart
   if (unavailableProducts.length > 0) {
     throw new Error(
       `The following item(s) are currently sold out in Shopify: ${unavailableProducts.join(', ')}. Please remove them from your bag or check back when restocked.`
@@ -1112,6 +1114,18 @@ export async function createShopifyCheckoutFromCartItems(
       `Could not match the following item(s) to a Shopify product variant: ${missingProducts.join(', ')}.${reasonSuffix}`
     );
   }
+
+  return lines;
+}
+
+export async function createShopifyCheckoutFromCartItems(
+  items: CartItem[],
+  catalog: Product[] = [],
+  shippingFee = 0,
+  buyerInfo?: { email?: string; phone?: string }
+): Promise<CartState> {
+  const resolved = await resolveShopifyVariantLinesForCart(items, catalog);
+  const lines = resolved.map((l) => ({ merchandiseId: l.variantId, quantity: l.quantity }));
 
   const input: Record<string, unknown> = { lines };
   const cleanEmail = String(buyerInfo?.email || '').trim();
@@ -1148,6 +1162,187 @@ export async function createShopifyCheckoutFromCartItems(
     throw new Error('Shopify did not return a valid hosted checkout URL.');
   }
   return mapped;
+}
+
+export interface ShopifyCartAttributeInput {
+  key: string;
+  value: string;
+}
+
+export interface ShopifyBuyerIdentityInput {
+  email?: string;
+  phone?: string;
+  countryCode?: string;
+}
+
+function normalizePakistanE164(raw?: string): string | null {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (!digits) return null;
+  if (digits.startsWith('0092') && digits.length === 14) return `+${digits.slice(2)}`;
+  if (digits.startsWith('92') && digits.length === 12) return `+${digits}`;
+  if (digits.startsWith('03') && digits.length === 11) return `+92${digits.slice(1)}`;
+  if (digits.startsWith('3') && digits.length === 10) return `+92${digits}`;
+  return null;
+}
+
+export async function updateShopifyCartBuyerIdentity(
+  cartId: string,
+  buyerInfo: ShopifyBuyerIdentityInput,
+  catalog: Product[] = [],
+  shippingFee = 0
+): Promise<CartState | null> {
+  if (!isShopifyStorefrontConfigured() || !cartId) return null;
+  const buyerIdentity: Record<string, string> = {};
+  const cleanEmail = String(buyerInfo.email || '').trim();
+  if (cleanEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    buyerIdentity.email = cleanEmail;
+  }
+  const e164Phone = normalizePakistanE164(buyerInfo.phone);
+  if (e164Phone) {
+    buyerIdentity.phone = e164Phone;
+  }
+  if (buyerInfo.countryCode && /^[A-Z]{2}$/.test(buyerInfo.countryCode)) {
+    buyerIdentity.countryCode = buyerInfo.countryCode;
+  }
+  if (Object.keys(buyerIdentity).length === 0) return null;
+
+  try {
+    const data = await storefrontGraphql<{
+      cartBuyerIdentityUpdate?: {
+        cart?: RawShopifyCart;
+        userErrors?: Array<{ message: string }>;
+      };
+    }>(
+      `${CART_FRAGMENT}
+       mutation UpdateCartBuyerIdentity($cartId: ID!, $buyerIdentity: CartBuyerIdentityInput!) {
+         cartBuyerIdentityUpdate(cartId: $cartId, buyerIdentity: $buyerIdentity) {
+           cart { ...CartFields }
+           userErrors { message }
+         }
+       }`,
+      { cartId, buyerIdentity }
+    );
+    const err = data.cartBuyerIdentityUpdate?.userErrors?.[0]?.message;
+    if (err) {
+      logShopifyDiagnostic('updateShopifyCartBuyerIdentity', err);
+      return null;
+    }
+    const updated = data.cartBuyerIdentityUpdate?.cart;
+    return updated ? mapShopifyCart(updated, catalog, shippingFee) : null;
+  } catch (err) {
+    logShopifyDiagnostic('updateShopifyCartBuyerIdentity', err);
+    return null;
+  }
+}
+
+export async function updateShopifyCartAttributes(
+  cartId: string,
+  attributes: ShopifyCartAttributeInput[],
+  catalog: Product[] = [],
+  shippingFee = 0
+): Promise<CartState | null> {
+  if (!isShopifyStorefrontConfigured() || !cartId) return null;
+  const cleanAttributes = attributes
+    .map((a) => ({ key: String(a.key || '').trim(), value: String(a.value ?? '') }))
+    .filter((a) => a.key.length > 0 && a.key.length <= 64 && a.value.length <= 255);
+  try {
+    const data = await storefrontGraphql<{
+      cartAttributesUpdate?: {
+        cart?: RawShopifyCart;
+        userErrors?: Array<{ message: string }>;
+      };
+    }>(
+      `${CART_FRAGMENT}
+       mutation UpdateCartAttributes($cartId: ID!, $attributes: [AttributeInput!]!) {
+         cartAttributesUpdate(cartId: $cartId, attributes: $attributes) {
+           cart { ...CartFields }
+           userErrors { message }
+         }
+       }`,
+      { cartId, attributes: cleanAttributes }
+    );
+    const err = data.cartAttributesUpdate?.userErrors?.[0]?.message;
+    if (err) {
+      logShopifyDiagnostic('updateShopifyCartAttributes', err);
+      return null;
+    }
+    const updated = data.cartAttributesUpdate?.cart;
+    return updated ? mapShopifyCart(updated, catalog, shippingFee) : null;
+  } catch (err) {
+    logShopifyDiagnostic('updateShopifyCartAttributes', err);
+    return null;
+  }
+}
+
+export async function clearShopifyCartClaimAttribute(): Promise<void> {
+  const cartId = readStoredCartId();
+  if (!cartId || !isShopifyStorefrontConfigured()) return;
+  await updateShopifyCartAttributes(cartId, [{ key: 'hr_claim_id', value: '' }]).catch(() => {});
+}
+
+export async function getOrCreateShopifyCheckoutUrl(
+  cart: CartState,
+  catalog: Product[] = [],
+  shippingFee = 0,
+  buyerInfo?: ShopifyBuyerIdentityInput,
+  claimId?: string | null
+): Promise<{ checkoutUrl: string; cart: CartState | null }> {
+  const allItemsSynced =
+    cart.items.length > 0 &&
+    cart.items.every((i) => Boolean(i.shopify_line_id && isValidVariantGid(i.shopify_variant_id)));
+
+  let activeCart: CartState;
+  let updatedCart: CartState | null = null;
+
+  if (
+    allItemsSynced &&
+    cart.shopify_cart_id &&
+    cart.shopify_checkout_url &&
+    isSafeHttpsUrl(cart.shopify_checkout_url)
+  ) {
+    activeCart = cart;
+  } else {
+    const created = await createShopifyCheckoutFromCartItems(
+      cart.items,
+      catalog,
+      shippingFee,
+      buyerInfo
+    );
+    activeCart = created;
+    updatedCart = created;
+  }
+
+  if (activeCart.shopify_cart_id) {
+    if (buyerInfo?.email || buyerInfo?.phone || buyerInfo?.countryCode) {
+      const withBuyer = await updateShopifyCartBuyerIdentity(
+        activeCart.shopify_cart_id,
+        buyerInfo,
+        catalog,
+        shippingFee
+      );
+      if (withBuyer) {
+        activeCart = withBuyer;
+        updatedCart = withBuyer;
+      }
+    }
+    if (claimId && activeCart.shopify_cart_id) {
+      const withClaim = await updateShopifyCartAttributes(
+        activeCart.shopify_cart_id,
+        [{ key: 'hr_claim_id', value: claimId }],
+        catalog,
+        shippingFee
+      );
+      if (withClaim) {
+        activeCart = withClaim;
+        updatedCart = withClaim;
+      }
+    }
+  }
+
+  if (!activeCart.shopify_checkout_url || !isSafeHttpsUrl(activeCart.shopify_checkout_url)) {
+    throw new Error('Shopify did not return a valid hosted checkout URL.');
+  }
+  return { checkoutUrl: activeCart.shopify_checkout_url, cart: updatedCart };
 }
 
 export async function updateShopifyCartLine(

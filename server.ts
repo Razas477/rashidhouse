@@ -1322,6 +1322,25 @@ app.patch('/api/admin/messages/:id', requireAdmin, (req, res) => {
 
 app.put('/api/admin/settings', requireAdmin, (req, res) => {
   const entries = Object.entries(req.body as Record<string, string>);
+  for (const [k, v] of entries) {
+    if (k === 'campaign_video_url' || k === 'hero_video_url') {
+      const lines = String(v || '')
+        .split(/[\r\n,]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      for (const url of lines) {
+        const isSafe =
+          /^https:\/\/[^\s]+$/i.test(url) ||
+          (!url.includes('..') && /^\/(uploads|assets)\/[a-zA-Z0-9._\-/]+$/.test(url));
+        if (!isSafe) {
+          res.status(400).json({
+            error: 'Invalid video URL. Use an https:// link or a local /uploads/... or /assets/... path.',
+          });
+          return;
+        }
+      }
+    }
+  }
   const stmt = db.prepare(
     'INSERT INTO website_settings (setting_key, setting_value) VALUES (?, ?) ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = CURRENT_TIMESTAMP'
   );

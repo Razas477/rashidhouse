@@ -52,3 +52,30 @@ In Vercel → **Project → Settings → Domains**, add `houseofrashid.store` an
 
 *(Verify the exact IP/CNAME values shown in your Vercel Domains dashboard before saving in GoDaddy. Keep Shopify on `*.myshopify.com` or an optional subdomain like `checkout.houseofrashid.store` — do NOT point `@` to Shopify.)*
 
+## 4. Native Shopify Checkout, Customer Accounts & TCS Preservation
+- **Checkout**: Customer Cart Checkout, Cart Drawer Checkout, and Product **Buy Now** redirect directly to Shopify's official hosted `checkoutUrl` returned by the Storefront API (`2026-10`). Customer-facing calls to `createShopifyCodOrder` have been removed.
+- **Payment & Shipping**: Configure **Cash on Delivery (COD)** inside Shopify Admin → **Settings → Payments → Manual payment methods**, and configure the flat **PKR 300** Pakistan shipping rate inside Shopify Admin → **Settings → Shipping and delivery → General shipping rates**. Do not hardcode conflicting totals on the storefront.
+- **Customer Login & Google Sign-In**: Enable Shopify's official **Customer Accounts** (and Google Sign-In inside Shopify Admin → **Settings → Customer accounts**). Set `VITE_SHOPIFY_CUSTOMER_ACCOUNT_URL` in Vercel to your official Shopify Customer Account URL (and optionally `VITE_SHOPIFY_CUSTOMER_ORDERS_URL` if using a dedicated `/orders` path). If `VITE_SHOPIFY_CUSTOMER_ORDERS_URL` is omitted, **Orders** opens `VITE_SHOPIFY_CUSTOMER_ACCOUNT_URL` to avoid 404s on classic `/account` stores.
+- **Return to Store (`https://houseofrashid.store`)**: Shopify's Storefront API `cartCreate` mutation does **not** accept a `returnUrl` or `continueShoppingUrl`. Because `houseofrashid.store` points to Vercel (GoDaddy DNS), Shopify's **Return to store / Continue shopping** link points to the Shopify Online Store primary domain by default. Safest configuration options:
+  1. Keep your `@` and `www` DNS records pointed to Vercel (do **not** repoint root DNS to Shopify).
+  2. In Shopify Admin → **Online Store → Themes**, configure a minimal Online Store redirect / storefront banner pointing visitors back to `https://houseofrashid.store`.
+  3. Configure **Checkout branding / Order status page** links to point customers back to `https://houseofrashid.store` as permitted by your Shopify plan.
+  4. *(Optional, with explicit approval only)* Connect a subdomain such as `checkout.houseofrashid.store` in Shopify Domains while keeping `houseofrashid.store` on Vercel.
+- **Firebase & TCS Preserved**: Firebase Auth, Firestore, the Admin Dashboard (`/admin`), and `functions/src/index.ts` (including `bookTcsShipment` and manual TCS booking) remain intact and untouched.
+
+## 5. Firebase Google Sign-In Gate + My Orders Attribution (`worker/`)
+Firebase Authentication remains the **primary** customer login (no Shopify Multipass required — compatible with Shopify Basic):
+1. Clicking **Checkout** or **Buy Now** triggers Firebase Google Sign-In directly inside the click handler if the shopper is not signed in.
+2. When `VITE_ORDER_CLAIM_WORKER_URL` is configured, the frontend sends the verified Firebase ID token to `POST /checkout-claim`, which stores a one-time opaque nonce in Firestore `checkoutClaims/{claimId}` (default-deny to clients) and attaches `hr_claim_id` + prefilled `buyerIdentity.email` to the Shopify cart before redirecting to `checkoutUrl`.
+3. Shopify sends HMAC-signed webhooks (`orders/create`, `orders/updated`, `fulfillments/create`, `fulfillments/update`) to `POST /webhooks/shopify`, which verifies `X-Shopify-Hmac-Sha256`, consumes the claim atomically, and mirrors orders into Firestore `orders/shopify_<id>` (never overwriting existing `userId` or manual TCS booking fields).
+4. **My Orders** (`/account`) reads strictly from Firestore `orders` filtered by `where('userId', '==', auth.uid)` (enforced by `firestore.rules`).
+
+### Deploy the Cloudflare Worker (Free Plan — Firebase Spark Compatible)
+```bash
+cd worker && npm install
+npx wrangler login
+npx wrangler secret put SHOPIFY_WEBHOOK_SECRET
+npx wrangler secret put FIREBASE_SERVICE_ACCOUNT_JSON
+npx wrangler deploy
+```
+Then set `VITE_ORDER_CLAIM_WORKER_URL=https://<worker-name>.<subdomain>.workers.dev` in Vercel and register `orders/create`, `orders/updated`, `fulfillments/create`, and `fulfillments/update` in Shopify Admin → **Settings → Notifications → Webhooks** pointing to `https://<worker-name>.<subdomain>.workers.dev/webhooks/shopify`.

@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Search, User, Heart, ShoppingBag, Menu, X, ShieldCheck } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Search, User, Heart, ShoppingBag, Menu, X, ShieldCheck, Package } from 'lucide-react';
 import type { AppRoute, Product } from '../types';
 import { apiFetch, formatPKR } from '../lib/api';
 import { handleLinkClick, routeToPath } from '../lib/routing';
@@ -40,6 +40,8 @@ export function Navbar({
   const [results, setResults] = useState<Product[]>([]);
   const [searching, setSearching] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
 
   const isHome = currentRoute.page === 'home';
 
@@ -52,7 +54,25 @@ export function Navbar({
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const isTransparent = isHome && !scrolled && !mobileOpen && !searchOpen;
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    function onPointerDown(e: MouseEvent) {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') setAccountMenuOpen(false);
+    }
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [accountMenuOpen]);
+
+  const isTransparent = isHome && !scrolled && !mobileOpen && !searchOpen && !accountMenuOpen;
 
   const navItems = PRIMARY_NAV_ITEMS;
 
@@ -182,16 +202,87 @@ export function Navbar({
             </a>
           )}
 
-          <a
-            href={routeToPath(isLoggedIn ? { page: 'account' } : { page: 'login' })}
-            onClick={(e) =>
-              handleLinkClick(e, isLoggedIn ? { page: 'account' } : { page: 'login' }, navigate)
-            }
-            aria-label="Customer account"
-            className="p-2 text-[#F7F0E6]/90 hover:text-[#C49A59] transition-colors"
-          >
-            <User className="w-4 h-4 sm:w-5 sm:h-5" />
-          </a>
+          <div className="relative" ref={accountMenuRef}>
+            <button
+              type="button"
+              onClick={() => setAccountMenuOpen((prev) => !prev)}
+              aria-label="Account and My Orders"
+              aria-expanded={accountMenuOpen}
+              aria-haspopup="menu"
+              className="p-2 text-[#F7F0E6]/90 hover:text-[#C49A59] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <User className="w-4 h-4 sm:w-5 sm:h-5" />
+              <span className="hidden xl:inline text-xs tracking-wide whitespace-nowrap">
+                {isLoggedIn ? 'Account' : 'Sign In'}
+              </span>
+            </button>
+            {accountMenuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 mt-2 w-56 bg-[#130D0A] border border-[#C49A59]/35 text-[#F7F0E6] shadow-2xl py-2 z-50"
+              >
+                <a
+                  role="menuitem"
+                  href={routeToPath(isLoggedIn ? { page: 'account' } : { page: 'login' })}
+                  onClick={(e) =>
+                    handleLinkClick(
+                      e,
+                      isLoggedIn ? { page: 'account' } : { page: 'login' },
+                      navigate,
+                      () => setAccountMenuOpen(false)
+                    )
+                  }
+                  className="flex items-center gap-2 px-4 py-2.5 text-xs uppercase tracking-wider hover:bg-[#1E1410] hover:text-[#C49A59] transition-colors"
+                >
+                  <User className="w-3.5 h-3.5" />
+                  <span>{isLoggedIn ? 'My Account' : 'Account / Sign In'}</span>
+                </a>
+                <a
+                  role="menuitem"
+                  href={routeToPath({ page: 'account' })}
+                  onClick={(e) =>
+                    handleLinkClick(e, { page: 'account' }, navigate, () =>
+                      setAccountMenuOpen(false)
+                    )
+                  }
+                  className="flex items-center gap-2 px-4 py-2.5 text-xs uppercase tracking-wider hover:bg-[#1E1410] hover:text-[#C49A59] transition-colors"
+                >
+                  <Package className="w-3.5 h-3.5" />
+                  <span>My Orders</span>
+                </a>
+                <a
+                  role="menuitem"
+                  href={routeToPath({ page: 'track' })}
+                  onClick={(e) =>
+                    handleLinkClick(e, { page: 'track' }, navigate, () =>
+                      setAccountMenuOpen(false)
+                    )
+                  }
+                  className="block px-4 py-2.5 text-xs uppercase tracking-wider text-[#F7F0E6]/85 hover:bg-[#1E1410] hover:text-[#C49A59] transition-colors"
+                >
+                  Track Order
+                </a>
+                {isAdmin && (
+                  <>
+                    <div className="my-1.5 border-t border-[#C49A59]/20" />
+                    <a
+                      role="menuitem"
+                      href={routeToPath({ page: 'admin' })}
+                      onClick={(e) =>
+                        handleLinkClick(e, { page: 'admin' }, navigate, () =>
+                          setAccountMenuOpen(false)
+                        )
+                      }
+                      className="flex items-center gap-2 px-4 py-2 text-[11px] uppercase tracking-wider text-[#C49A59] hover:bg-[#1E1410] transition-colors"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      <span>Admin Panel</span>
+                    </a>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
 
           <a
             href={routeToPath({ page: 'wishlist' })}
@@ -236,6 +327,31 @@ export function Navbar({
             </a>
           ))}
           <div className="pt-2 border-t border-[#C49A59]/20 flex flex-wrap items-center gap-4">
+            <a
+              href={routeToPath(isLoggedIn ? { page: 'account' } : { page: 'login' })}
+              onClick={(e) =>
+                handleLinkClick(
+                  e,
+                  isLoggedIn ? { page: 'account' } : { page: 'login' },
+                  navigate,
+                  () => setMobileOpen(false)
+                )
+              }
+              className="text-xs text-[#F7F0E6] hover:text-[#C49A59] py-1 inline-flex items-center gap-1"
+            >
+              <User className="w-3.5 h-3.5" />
+              <span>{isLoggedIn ? 'Account' : 'Account / Sign In'}</span>
+            </a>
+            <a
+              href={routeToPath({ page: 'account' })}
+              onClick={(e) =>
+                handleLinkClick(e, { page: 'account' }, navigate, () => setMobileOpen(false))
+              }
+              className="text-xs text-[#F7F0E6] hover:text-[#C49A59] py-1 inline-flex items-center gap-1"
+            >
+              <Package className="w-3.5 h-3.5" />
+              <span>My Orders</span>
+            </a>
             <a
               href={routeToPath({ page: 'track' })}
               onClick={(e) =>
