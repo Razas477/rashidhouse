@@ -128,7 +128,14 @@ const RAW_PRODUCTS: SeedTuple[] = [
   [56, 4, 'Royal Roman 3D Acrylic Wall Clock', 'royal-roman-3d-acrylic-wall-clock', 'House of Rashid Decor', 'HR-DEC-008', 6000, 7500, 20, 22, 'Unisex', '3D Acrylic Clocks', '', '', '', 'Gold Black', 'Size: 1 × 2 ft (Round) · Silent Sweep Clock · Warm Backlit Halo', 'Round 1 × 2 ft 3D black & mirror gold Roman numeral wall clock with arabesque center medallion.', 'Architectural round 3D acrylic wall clock crafted with raised mirror gold Roman numerals, filigree centerpiece, silent sweep quartz hands, and warm rear ambient glow. Standard round size: 1 × 2 ft (custom sizes available on WhatsApp).', 1, 0, 1, 4.97, 37, 0, ['/assets/decor/roman-numeral-acrylic-clock.jpg']],
   [57, 4, 'House of Rashid Custom Business Signboard', 'house-of-rashid-custom-business-signboard', 'House of Rashid Decor', 'HR-DEC-009', 4800, 6000, 20, 15, 'Unisex', '3D Acrylic Signboards', '', '', '', 'Gold Black', 'Size: 1 × 2 ft · Custom Brand Name & Logo · Warm LED Halo', '1 × 2 ft custom 3D mirror gold & black acrylic business signboard personalized with your logo, website, and contacts.', 'Executive rounded-rectangle 3D acrylic office, salon, and boutique signboard tailored with your custom brand crest, tagline, social handles, and WhatsApp number in mirror gold with warm ambient LED halo. Standard size: 1 × 2 ft (any custom dimension crafted to order).', 1, 0, 1, 4.98, 29, 0, ['/assets/decor/house-of-rashid-business-board.jpg']],
   [58, 4, 'Durood-o-Salaam 3D Acrylic Signboard', 'durood-o-salaam-3d-acrylic-signboard', 'House of Rashid Decor', 'HR-DEC-010', 4800, 6000, 20, 18, 'Unisex', '3D Acrylic Signboards', '', '', '', 'Gold Black', 'Size: 1 × 2 ft · Mirror Gold Calligraphy · Warm LED Halo', '1 × 2 ft 3D mirror gold & black acrylic Durood-o-Salaam wall signboard with ornate side borders.', 'Refined 3D acrylic entrance and living-room signboard displaying Ya Rasool Allah / Ya Habib Allah Durood-o-Salaam calligraphy in mirror gold acrylic with brass-toned mounting pins and soft warm backlighting. Standard size: 1 × 2 ft (custom sizes available on WhatsApp).', 1, 1, 1, 4.99, 48, 0, ['/assets/decor/durood-o-salaam-gold-board.jpg']],
+  [59, 1, 'Rashid Gold', 'rashid-gold', 'House of Rashid', 'HR-PRF-006', 4499, null, 0, 0, 'Unisex', 'Coming Soon', 'Oriental', '', '', 'Emerald Teal', '50 ml / 1.7 fl oz · Natural Spray · Coming Soon', 'New House of Rashid signature release presented in an emerald-teal gold-lined keepsake cylinder.', 'Rashid Gold (50 ml | 1.7 fl oz) is an upcoming release from House of Rashid, bottled in sapphire-blue glass with a black-and-gold cap and presented inside our emerald-teal keepsake cylinder. Coming soon.', 1, 0, 1, 5.0, 0, 0, ['/assets/aistudio/WhatsApp_Image_2026-12-20_at_6.15.36_PM_2c120c8b.jpeg', '/assets/aistudio/WhatsApp_Image_2026-12-20_at_6.15.37_PM__1__8ec9496a.jpeg', '/assets/aistudio/WhatsApp_Image_2026-12-20_at_6.15.37_PM_0b6f6ea0.jpeg']],
+  [60, 1, 'OUD', 'oud', 'House of Rashid', 'HR-PRF-007', 4799, null, 0, 0, 'Unisex', 'Coming Soon', 'Woody', '', '', 'Charcoal Obsidian', '50 ml / 1.7 fl oz · Natural Spray · Coming Soon', 'New House of Rashid Oud edition presented in a matte charcoal gold-lined keepsake cylinder.', 'OUD (50 ml | 1.7 fl oz) is an upcoming release from House of Rashid, housed in deep obsidian-plum glass with a sculpted black cap and our signature charcoal keepsake cylinder. Coming soon.', 1, 0, 1, 5.0, 0, 0, ['/assets/aistudio/WhatsApp_Image_2026-12-20_at_6.15.48_PM__1__d1b348e2.jpeg', '/assets/aistudio/WhatsApp_Image_2026-12-20_at_6.15.48_PM_27f8d2d5.jpeg', '/assets/aistudio/WhatsApp_Image_2026-12-20_at_6.15.47_PM_7bf2fbf7.jpeg']],
 ];
+
+export function isComingSoonProduct(product?: Pick<Product, 'is_coming_soon' | 'sub_collection'> | null): boolean {
+  if (!product) return false;
+  return Boolean(product.is_coming_soon || /coming\s*soon/i.test(product.sub_collection || ''));
+}
 
 const CAT_BY_ID: Record<number, { name: string; slug: string }> = {
   1: { name: 'Perfumes', slug: 'perfumes' },
@@ -140,6 +147,7 @@ const CAT_BY_ID: Record<number, { name: string; slug: string }> = {
 export const DEFAULT_PRODUCTS: Product[] = RAW_PRODUCTS.map((p) => {
   const cat = CAT_BY_ID[p[1]] || { name: 'Perfumes', slug: 'perfumes' };
   const imgs = p[25];
+  const subCollection = p[11];
   return {
     id: p[0],
     category_id: p[1],
@@ -154,7 +162,7 @@ export const DEFAULT_PRODUCTS: Product[] = RAW_PRODUCTS.map((p) => {
     discount_percent: p[8],
     stock: p[9],
     gender: p[10],
-    sub_collection: p[11],
+    sub_collection: subCollection,
     fragrance_family: p[12],
     watch_style: p[13],
     bag_type: p[14],
@@ -170,6 +178,7 @@ export const DEFAULT_PRODUCTS: Product[] = RAW_PRODUCTS.map((p) => {
     is_sample: p[24],
     primary_image: imgs[0],
     video_url: '',
+    is_coming_soon: /coming\s*soon/i.test(subCollection),
     images: imgs.map((url, idx) => ({
       id: p[0] * 10 + idx + 1,
       image_url: url,

@@ -48,6 +48,7 @@ export interface Product {
   is_sample: number;
   primary_image: string;
   video_url?: string;
+  is_coming_soon?: boolean;
   images: ProductImage[];
   shopify_product_id?: string;
   shopify_variant_id?: string;

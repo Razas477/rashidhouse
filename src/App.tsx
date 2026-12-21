@@ -19,6 +19,7 @@ import {
   DEFAULT_PRODUCTS,
   DEFAULT_REVIEWS,
   DEFAULT_SETTINGS,
+  isComingSoonProduct,
 } from './data/catalog';
 import { pathToRoute, routeToPath } from './lib/routing';
 import { applyClientSeo } from './lib/seo';
@@ -259,6 +260,14 @@ export default function App() {
         withTimeout(fetchShopifyCollections(DEFAULT_CATEGORIES), 7000, null),
       ]);
       if (shopifyProducts && shopifyProducts.length > 0) {
+        const shopifySlugs = new Set(shopifyProducts.map((p) => p.slug.toLowerCase()));
+        const comingSoonExtras = DEFAULT_PRODUCTS.filter(
+          (p) => isComingSoonProduct(p) && !shopifySlugs.has(p.slug.toLowerCase())
+        );
+        const combinedShopifyProducts =
+          comingSoonExtras.length > 0
+            ? [...shopifyProducts, ...comingSoonExtras]
+            : shopifyProducts;
         setShopifyActive(true);
         setSettings({ ...DEFAULT_SETTINGS, ...fsData.settings, ...(bootstrapRes?.settings || {}) });
         setCategories(
@@ -266,9 +275,9 @@ export default function App() {
             ? shopifyCollections
             : DEFAULT_CATEGORIES
         );
-        setAllProducts(shopifyProducts);
-        setBestSellers(shopifyProducts.filter((p) => p.is_best_seller === 1).slice(0, 6));
-        setFeaturedProducts(shopifyProducts.filter((p) => p.featured === 1));
+        setAllProducts(combinedShopifyProducts);
+        setBestSellers(combinedShopifyProducts.filter((p) => p.is_best_seller === 1).slice(0, 6));
+        setFeaturedProducts(combinedShopifyProducts.filter((p) => p.featured === 1));
         setReviews(
           fsData.reviews.length > 0
             ? fsData.reviews

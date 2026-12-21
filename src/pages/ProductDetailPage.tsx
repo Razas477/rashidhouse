@@ -17,7 +17,7 @@ import {
   isShopifyStorefrontConfigured,
   searchShopifyProducts,
 } from '../lib/shopify';
-import { getStaticProductDetail } from '../data/catalog';
+import { getStaticProductDetail, isComingSoonProduct } from '../data/catalog';
 import { ProductCard } from '../components/ProductCard';
 
 interface ProductDetailPageProps {
@@ -191,6 +191,7 @@ export function ProductDetailPage({
   }
 
   const isWishlisted = wishlistedIds.includes(product.id);
+  const isComingSoon = isComingSoonProduct(product);
   const notes = (product.scent_notes || '').split('·').map((s) => s.trim()).filter(Boolean);
   const parsedVideo = parseProductVideo(product.video_url);
   const activePrice = selectedVariant?.price ?? product.price;
@@ -264,7 +265,7 @@ export function ProductDetailPage({
         {/* Sticky Image & Video Gallery */}
         <div className="lg:col-span-6 space-y-4">
           <div
-            className={`aspect-[5/4] border border-[#130D0A]/10 overflow-hidden ${
+            className={`group/gallery relative aspect-[5/4] border border-[#130D0A]/10 overflow-hidden ${
               product.category_slug === 'decor'
                 ? 'bg-[#0B0908]'
                 : product.category_slug === 'perfumes' || product.category_slug === 'bags'
@@ -272,6 +273,19 @@ export function ProductDetailPage({
                 : 'bg-[#130D0A]'
             }`}
           >
+            {isComingSoon && (
+              <div
+                className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#130D0A]/75 backdrop-blur-[2px] opacity-0 group-hover/gallery:opacity-100 transition-opacity duration-300 px-4 text-center pointer-events-none"
+                aria-hidden="true"
+              >
+                <span className="border border-[#C49A59]/80 px-6 py-2.5 font-serif text-xl sm:text-2xl font-semibold uppercase tracking-[0.22em] text-[#F7F0E6]">
+                  Coming Soon
+                </span>
+                <span className="mt-2.5 text-xs uppercase tracking-[0.22em] text-[#C49A59]">
+                  New Release · 50 ml
+                </span>
+              </div>
+            )}
             {showVideo && parsedVideo ? (
               parsedVideo.kind === 'native' ? (
                 <video
@@ -390,18 +404,26 @@ export function ProductDetailPage({
           </div>
 
           <div className="flex items-baseline gap-3 pb-4 border-b border-[#130D0A]/10">
-            <span className="text-2xl font-bold text-[#130D0A] tabular-nums">
-              {formatPKR(activePrice)}
-            </span>
-            {activeOldPrice && activeOldPrice > activePrice && (
-              <span className="text-base text-[#130D0A]/45 line-through tabular-nums">
-                {formatPKR(activeOldPrice)}
+            {isComingSoon ? (
+              <span className="text-xl sm:text-2xl font-serif font-semibold text-[#4A1019] uppercase tracking-[0.14em]">
+                Coming Soon
               </span>
-            )}
-            {activeDiscount > 0 && (
-              <span className="bg-[#4A1019] text-[#F7F0E6] text-xs font-medium px-2.5 py-0.5 tabular-nums">
-                {activeDiscount}% OFF
-              </span>
+            ) : (
+              <>
+                <span className="text-2xl font-bold text-[#130D0A] tabular-nums">
+                  {formatPKR(activePrice)}
+                </span>
+                {activeOldPrice && activeOldPrice > activePrice && (
+                  <span className="text-base text-[#130D0A]/45 line-through tabular-nums">
+                    {formatPKR(activeOldPrice)}
+                  </span>
+                )}
+                {activeDiscount > 0 && (
+                  <span className="bg-[#4A1019] text-[#F7F0E6] text-xs font-medium px-2.5 py-0.5 tabular-nums">
+                    {activeDiscount}% OFF
+                  </span>
+                )}
+              </>
             )}
           </div>
 
@@ -462,108 +484,132 @@ export function ProductDetailPage({
           )}
 
           <div className="text-xs font-medium">
-            {activeStock > 0 ? (
+            {isComingSoon ? (
+              <span className="text-[#4A1019] uppercase tracking-wider">
+                Coming Soon — Launching Shortly
+              </span>
+            ) : activeStock > 0 ? (
               <span className="text-[#4A1019]">In Stock ({activeStock} available for dispatch)</span>
             ) : (
               <span className="text-red-700">Currently Out of Stock</span>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <div className="inline-flex items-center border border-[#130D0A]/25 bg-white h-12">
+          {isComingSoon ? (
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
                 type="button"
-                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                aria-label="Decrease quantity"
-                className="px-3.5 h-full hover:bg-[#F7F0E6]"
+                disabled
+                className="flex-1 min-w-[200px] h-12 px-6 bg-[#130D0A]/90 border border-[#C49A59]/55 text-[#DFBA7C] text-xs font-semibold uppercase tracking-[0.18em] cursor-not-allowed"
               >
-                <Minus className="w-4 h-4" />
+                Coming Soon
               </button>
-              <span className="px-4 text-sm font-semibold tabular-nums">{quantity}</span>
               <button
                 type="button"
-                onClick={() => setQuantity((q) => Math.min(activeStock || 1, q + 1))}
-                aria-label="Increase quantity"
-                className="px-3.5 h-full hover:bg-[#F7F0E6]"
+                onClick={() => onToggleWishlist(product.id)}
+                aria-label="Toggle wishlist"
+                className="h-12 px-4 border border-[#130D0A]/25 bg-white hover:border-[#4A1019] flex items-center justify-center"
               >
-                <Plus className="w-4 h-4" />
+                <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-[#4A1019] text-[#4A1019]' : ''}`} />
               </button>
             </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <div className="inline-flex items-center border border-[#130D0A]/25 bg-white h-12">
+                <button
+                  type="button"
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  aria-label="Decrease quantity"
+                  className="px-3.5 h-full hover:bg-[#F7F0E6]"
+                >
+                  <Minus className="w-4 h-4" />
+                </button>
+                <span className="px-4 text-sm font-semibold tabular-nums">{quantity}</span>
+                <button
+                  type="button"
+                  onClick={() => setQuantity((q) => Math.min(activeStock || 1, q + 1))}
+                  aria-label="Increase quantity"
+                  className="px-3.5 h-full hover:bg-[#F7F0E6]"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              </div>
 
-            <button
-              type="button"
-              disabled={activeStock <= 0}
-              onClick={() => onAddToCart(product.id, quantity, selectedVariant?.id)}
-              className="flex-1 min-w-[160px] h-12 px-6 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] disabled:opacity-45 transition-colors"
-            >
-              Add to Cart
-            </button>
+              <button
+                type="button"
+                disabled={activeStock <= 0}
+                onClick={() => onAddToCart(product.id, quantity, selectedVariant?.id)}
+                className="flex-1 min-w-[160px] h-12 px-6 bg-[#4A1019] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#350A11] disabled:opacity-45 transition-colors"
+              >
+                Add to Cart
+              </button>
 
-            <button
-              type="button"
-              disabled={activeStock <= 0 || buyingNow}
-              onClick={async () => {
-                if (buyingNow) return;
-                setBuyingNow(true);
-                setBuyNowError('');
-                try {
-                  // Trigger Firebase Google Sign-In immediately inside click handler so popup is not blocked
-                  const activeUser = onRequireCheckoutAuth
-                    ? await onRequireCheckoutAuth()
-                    : firebaseUser || undefined;
-                  const updated = await onAddToCart(
-                    product.id,
-                    quantity,
-                    selectedVariant?.id,
-                    { openDrawer: false }
-                  );
-                  if (updated === null && shopifyActive) {
-                    setBuyNowError('Unable to add this item to your Shopify cart. Please check availability and try again.');
-                    setBuyingNow(false);
-                    return;
-                  }
-                  if (updated && onProceedToCheckout) {
-                    await onProceedToCheckout(updated, activeUser);
-                    return;
-                  }
-                  if (updated && updated.shopify_checkout_url && isSafeHttpsUrl(updated.shopify_checkout_url)) {
-                    window.location.assign(updated.shopify_checkout_url);
-                    return;
-                  }
-                  if (updated && updated.items.length > 0 && isShopifyStorefrontConfigured()) {
-                    const { checkoutUrl } = await getOrCreateShopifyCheckoutUrl(
-                      updated,
-                      shopifyProducts || [product],
-                      0,
-                      activeUser?.email ? { email: activeUser.email, countryCode: 'PK' } : undefined
+              <button
+                type="button"
+                disabled={activeStock <= 0 || buyingNow}
+                onClick={async () => {
+                  if (buyingNow) return;
+                  setBuyingNow(true);
+                  setBuyNowError('');
+                  try {
+                    // Trigger Firebase Google Sign-In immediately inside click handler so popup is not blocked
+                    const activeUser = onRequireCheckoutAuth
+                      ? await onRequireCheckoutAuth()
+                      : firebaseUser || undefined;
+                    const updated = await onAddToCart(
+                      product.id,
+                      quantity,
+                      selectedVariant?.id,
+                      { openDrawer: false }
                     );
-                    window.location.assign(checkoutUrl);
-                    return;
+                    if (updated === null && shopifyActive) {
+                      setBuyNowError('Unable to add this item to your Shopify cart. Please check availability and try again.');
+                      setBuyingNow(false);
+                      return;
+                    }
+                    if (updated && onProceedToCheckout) {
+                      await onProceedToCheckout(updated, activeUser);
+                      return;
+                    }
+                    if (updated && updated.shopify_checkout_url && isSafeHttpsUrl(updated.shopify_checkout_url)) {
+                      window.location.assign(updated.shopify_checkout_url);
+                      return;
+                    }
+                    if (updated && updated.items.length > 0 && isShopifyStorefrontConfigured()) {
+                      const { checkoutUrl } = await getOrCreateShopifyCheckoutUrl(
+                        updated,
+                        shopifyProducts || [product],
+                        0,
+                        activeUser?.email ? { email: activeUser.email, countryCode: 'PK' } : undefined
+                      );
+                      window.location.assign(checkoutUrl);
+                      return;
+                    }
+                    navigate({ page: 'checkout' });
+                  } catch (err) {
+                    setBuyNowError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Unable to open Shopify checkout. Please try again.'
+                    );
+                    setBuyingNow(false);
                   }
-                  navigate({ page: 'checkout' });
-                } catch (err) {
-                  setBuyNowError(
-                    err instanceof Error
-                      ? err.message
-                      : 'Unable to open Shopify checkout. Please try again.'
-                  );
-                  setBuyingNow(false);
-                }
-              }}
-              className="h-12 px-6 bg-[#130D0A] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#2E2019] disabled:opacity-45 transition-colors"
-            >
-              {buyingNow ? 'Redirecting...' : 'Buy Now'}
-            </button>
+                }}
+                className="h-12 px-6 bg-[#130D0A] text-[#F7F0E6] text-xs font-semibold uppercase tracking-wider hover:bg-[#2E2019] disabled:opacity-45 transition-colors"
+              >
+                {buyingNow ? 'Redirecting...' : 'Buy Now'}
+              </button>
 
-            <button
-              type="button"
-              onClick={() => onToggleWishlist(product.id)}
-              aria-label="Toggle wishlist"
-              className="h-12 px-4 border border-[#130D0A]/25 bg-white hover:border-[#4A1019] flex items-center justify-center"
-            >
-              <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-[#4A1019] text-[#4A1019]' : ''}`} />
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => onToggleWishlist(product.id)}
+                aria-label="Toggle wishlist"
+                className="h-12 px-4 border border-[#130D0A]/25 bg-white hover:border-[#4A1019] flex items-center justify-center"
+              >
+                <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-[#4A1019] text-[#4A1019]' : ''}`} />
+              </button>
+            </div>
+          )}
 
           {buyNowError && (
             <div

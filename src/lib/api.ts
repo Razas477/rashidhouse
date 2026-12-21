@@ -186,6 +186,72 @@ async function uploadToFirebaseStorage(
   });
 }
 
+const CLOUDINARY_CLOUD_NAME = String(
+  import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || ''
+).trim();
+const CLOUDINARY_UPLOAD_PRESET = String(
+  import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || ''
+).trim();
+
+async function uploadToCloudinary(
+  file: File,
+  onProgress?: (percent: number) => void
+): Promise<{ url: string; mediaType: 'image' | 'video' }> {
+  const isVideo =
+    file.type.startsWith('video/') ||
+    /\.(mp4|m4v|webm|mov|ogv|mkv)$/i.test(file.name);
+  const maxBytes = isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
+  if (file.size > maxBytes) {
+    throw new Error(
+      `File exceeds maximum size (${Math.round(maxBytes / (1024 * 1024))}MB).`
+    );
+  }
+
+  const resourceType = isVideo ? 'video' : 'image';
+  const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(
+    CLOUDINARY_CLOUD_NAME
+  )}/${resourceType}/upload`;
+
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+  formData.append('folder', isVideo ? 'house-of-rashid/videos' : 'house-of-rashid/images');
+
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', endpoint);
+    xhr.upload.onprogress = (event) => {
+      if (onProgress && event.lengthComputable && event.total > 0) {
+        onProgress(Math.round((event.loaded / event.total) * 100));
+      }
+    };
+    xhr.onload = () => {
+      try {
+        const payload = JSON.parse(xhr.responseText) as {
+          secure_url?: string;
+          error?: { message?: string };
+        };
+        if (xhr.status >= 200 && xhr.status < 300 && payload.secure_url) {
+          resolve({ url: payload.secure_url, mediaType: resourceType });
+          return;
+        }
+        reject(
+          new Error(
+            payload.error?.message ||
+              `Cloudinary upload failed (${xhr.status}). Check your unsigned upload preset.`
+          )
+        );
+      } catch {
+        reject(new Error(`Cloudinary upload failed (${xhr.status}).`));
+      }
+    };
+    xhr.onerror = () => {
+      reject(new Error('Network error while uploading to Cloudinary.'));
+    };
+    xhr.send(formData);
+  });
+}
+
 export async function uploadMediaFile(
   file: File,
   firebaseIdToken?: string | null,
@@ -233,11 +299,15 @@ export async function uploadMediaFile(
       parsed = {};
     }
 
-    // On static Vercel deployments without Express /api/admin/upload-chunk, fall back to Firebase Storage
+    // On static Vercel deployments without Express /api/admin/upload-chunk:
+    // prefer Cloudinary if configured, otherwise fall back to Firebase Storage.
     if (
       index === 0 &&
       (res.status === 404 || res.status === 405 || (res.ok && !parsed.url && parsed.complete === undefined))
     ) {
+      if (CLOUDINARY_CLOUD_NAME && CLOUDINARY_UPLOAD_PRESET) {
+        return uploadToCloudinary(file, onProgress);
+      }
       return uploadToFirebaseStorage(file, onProgress);
     }
 

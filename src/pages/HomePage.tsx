@@ -59,7 +59,7 @@ export function HomePage({
 
   const featuredPerfumes = featuredProducts
     .filter((p) => p.category_slug === 'perfumes')
-    .slice(0, 4);
+    .slice(0, 8);
   const featuredWatches = featuredProducts
     .filter((p) => p.category_slug === 'watches')
     .sort((a, b) => b.id - a.id)

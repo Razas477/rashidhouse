@@ -4,6 +4,7 @@ import type { AppRoute, Product } from '../types';
 import { formatPKR } from '../lib/api';
 import { handleLinkClick, routeToPath } from '../lib/routing';
 import { parseProductVideo } from '../lib/media';
+import { isComingSoonProduct } from '../data/catalog';
 
 interface ProductCardProps {
   product: Product;
@@ -30,6 +31,7 @@ export function ProductCard({
       ? { animationDelay: `${Math.min(animateIndex, 8) * 65}ms` }
       : undefined;
   const hasVideo = Boolean(parseProductVideo(product.video_url));
+  const isComingSoon = isComingSoonProduct(product);
   const productRoute: AppRoute = { page: 'product', slug: product.slug };
   const productHref = routeToPath(productRoute);
   const displayName = product.name.replace(' (Sample)', '');
@@ -113,10 +115,29 @@ export function ProductCard({
               <span className="text-[11px] text-[#F7F0E6]/70 mt-1 line-clamp-2">{displayName}</span>
             </div>
           )}
+
+          {isComingSoon && (
+            <div
+              className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#130D0A]/75 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-300 px-3 text-center"
+              aria-hidden="true"
+            >
+              <span className="border border-[#C49A59]/80 px-4 py-2 font-serif text-sm sm:text-lg font-semibold uppercase tracking-[0.2em] text-[#F7F0E6]">
+                Coming Soon
+              </span>
+              <span className="mt-2 text-[10px] sm:text-[11px] uppercase tracking-[0.22em] text-[#C49A59]">
+                New Release · 50 ml
+              </span>
+            </div>
+          )}
         </a>
 
-        <div className="absolute top-2 left-2 sm:top-3 sm:left-3 flex flex-col items-start gap-1 pointer-events-none">
-          {product.discount_percent > 0 && (
+        <div className="absolute top-2 left-2 sm:top-3 sm:left-3 z-20 flex flex-col items-start gap-1 pointer-events-none">
+          {isComingSoon && (
+            <span className="bg-[#130D0A]/90 border border-[#C49A59]/70 text-[#DFBA7C] text-[10px] font-semibold px-2 py-0.5 tracking-wider uppercase">
+              Coming Soon
+            </span>
+          )}
+          {!isComingSoon && product.discount_percent > 0 && (
             <span className="bg-[#4A1019] text-[#F7F0E6] text-[10px] sm:text-[11px] font-medium px-1.5 sm:px-2 py-0.5 tracking-wide tabular-nums">
               -{product.discount_percent}%
             </span>
@@ -133,7 +154,7 @@ export function ProductCard({
           type="button"
           onClick={() => onToggleWishlist(product.id)}
           aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
-          className="absolute top-2 right-2 sm:top-3 sm:right-3 w-7 h-7 sm:w-8 sm:h-8 bg-white/95 border border-[#130D0A]/15 flex items-center justify-center text-[#130D0A] hover:text-[#4A1019] transition-colors"
+          className="absolute top-2 right-2 sm:top-3 sm:right-3 z-20 w-7 h-7 sm:w-8 sm:h-8 bg-white/95 border border-[#130D0A]/15 flex items-center justify-center text-[#130D0A] hover:text-[#4A1019] transition-colors"
         >
           <Heart className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${isWishlisted ? 'fill-[#4A1019] text-[#4A1019]' : ''}`} />
         </button>
@@ -154,35 +175,57 @@ export function ProductCard({
             </h3>
           </a>
 
-          <div className="mt-1 sm:mt-1.5 flex items-center justify-center gap-1 text-[11px] sm:text-xs text-[#130D0A]/70">
-            <Star className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-[#C49A59] text-[#C49A59]" />
-            <span className="tabular-nums font-medium">{Number(product.rating_avg).toFixed(1)}</span>
-            <span aria-hidden="true">·</span>
-            <span className="tabular-nums">({product.review_count})</span>
-          </div>
+          {isComingSoon ? (
+            <div className="mt-1 sm:mt-1.5 text-[11px] sm:text-xs font-medium uppercase tracking-wider text-[#4A1019]">
+              Launching Soon
+            </div>
+          ) : (
+            <div className="mt-1 sm:mt-1.5 flex items-center justify-center gap-1 text-[11px] sm:text-xs text-[#130D0A]/70">
+              <Star className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-[#C49A59] text-[#C49A59]" />
+              <span className="tabular-nums font-medium">{Number(product.rating_avg).toFixed(1)}</span>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums">({product.review_count})</span>
+            </div>
+          )}
         </div>
 
         <div className="space-y-2 sm:space-y-3 pt-0.5 sm:pt-1">
-          <div className="flex flex-wrap items-baseline justify-center gap-1.5 sm:gap-2">
-            <span className="text-xs sm:text-sm font-bold text-[#130D0A] tabular-nums">
-              {formatPKR(product.price)}
-            </span>
-            {product.old_price && product.old_price > product.price && (
-              <span className="text-[11px] sm:text-xs text-[#130D0A]/45 line-through tabular-nums">
-                {formatPKR(product.old_price)}
+          {isComingSoon ? (
+            <div className="text-xs sm:text-sm font-semibold text-[#4A1019] tracking-wider uppercase">
+              Coming Soon
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-baseline justify-center gap-1.5 sm:gap-2">
+              <span className="text-xs sm:text-sm font-bold text-[#130D0A] tabular-nums">
+                {formatPKR(product.price)}
               </span>
-            )}
-          </div>
+              {product.old_price && product.old_price > product.price && (
+                <span className="text-[11px] sm:text-xs text-[#130D0A]/45 line-through tabular-nums">
+                  {formatPKR(product.old_price)}
+                </span>
+              )}
+            </div>
+          )}
 
-          <button
-            type="button"
-            disabled={product.stock <= 0}
-            onClick={() => onAddToCart(product.id)}
-            className="w-full min-h-[38px] sm:min-h-[42px] px-2 sm:px-4 bg-[#130D0A] text-[#F7F0E6] text-[11px] sm:text-xs font-medium tracking-wider uppercase flex items-center justify-center gap-1.5 sm:gap-2 hover:bg-[#4A1019] disabled:opacity-45 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <ShoppingBag className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-            <span>{product.stock > 0 ? 'Add to Cart' : 'Out of Stock'}</span>
-          </button>
+          {isComingSoon ? (
+            <button
+              type="button"
+              disabled
+              className="w-full min-h-[38px] sm:min-h-[42px] px-2 sm:px-4 bg-[#130D0A]/85 text-[#DFBA7C] border border-[#C49A59]/45 text-[11px] sm:text-xs font-medium tracking-wider uppercase flex items-center justify-center cursor-not-allowed whitespace-nowrap shrink-0"
+            >
+              Coming Soon
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={product.stock <= 0}
+              onClick={() => onAddToCart(product.id)}
+              className="w-full min-h-[38px] sm:min-h-[42px] px-2 sm:px-4 bg-[#130D0A] text-[#F7F0E6] text-[11px] sm:text-xs font-medium tracking-wider uppercase flex items-center justify-center gap-1.5 sm:gap-2 hover:bg-[#4A1019] disabled:opacity-45 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <ShoppingBag className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+              <span>{product.stock > 0 ? 'Add to Cart' : 'Out of Stock'}</span>
+            </button>
+          )}
         </div>
       </div>
     </article>
