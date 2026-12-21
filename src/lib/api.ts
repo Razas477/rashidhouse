@@ -1,5 +1,5 @@
 import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
-import { storage } from '../firebase';
+import { auth, storage } from '../firebase';
 
 const CART_KEY_NAME = 'hr_cart_session_id';
 
@@ -66,6 +66,75 @@ export async function apiFetch<T>(
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 
+function resolveUploadContentType(file: File, isVideo: boolean): string {
+  const rawType = (file.type || '').split(';')[0].trim().toLowerCase();
+  if (rawType && (rawType.startsWith('video/') || rawType.startsWith('image/'))) {
+    return rawType;
+  }
+  const lowerName = file.name.toLowerCase();
+  if (lowerName.endsWith('.webm')) return 'video/webm';
+  if (lowerName.endsWith('.mov')) return 'video/quicktime';
+  if (lowerName.endsWith('.m4v') || lowerName.endsWith('.mp4')) return 'video/mp4';
+  if (lowerName.endsWith('.ogv')) return 'video/ogg';
+  if (lowerName.endsWith('.mkv')) return 'video/x-matroska';
+  if (lowerName.endsWith('.png')) return 'image/png';
+  if (lowerName.endsWith('.webp')) return 'image/webp';
+  return isVideo ? 'video/mp4' : 'image/jpeg';
+}
+
+function formatStorageUploadError(err: unknown, isVideo: boolean): string {
+  const fbErr = err as {
+    code?: string;
+    message?: string;
+    customData?: { serverResponse?: string };
+  };
+  const code = String(fbErr?.code || '');
+  const serverResponse = String(fbErr?.customData?.serverResponse || '');
+  const mediaLabel = isVideo ? 'video' : 'file';
+
+  console.error('Firebase Storage upload failed:', {
+    code: code || 'unknown',
+    statusHint: serverResponse.slice(0, 240) || undefined,
+  });
+
+  const urlTip = isVideo
+    ? ' For an instant fix right now, upload the video to Google Drive (Anyone with link), YouTube (Unlisted), or your Shopify Files / CDN and paste the link in the URL box.'
+    : ' You can also paste a direct https:// image URL instead.';
+
+  if (
+    code === 'storage/unknown' ||
+    code === 'storage/bucket-not-found' ||
+    code === 'storage/project-not-found' ||
+    serverResponse.includes('404')
+  ) {
+    return (
+      `Firebase Storage could not accept this ${mediaLabel} upload (${code || 'storage/unknown'}). ` +
+      `This usually means the Firebase Storage bucket is not yet enabled in Firebase Console (house-of-rashid → Storage → Get Started) or storage.rules has not been deployed.` +
+      urlTip
+    );
+  }
+
+  if (code === 'storage/unauthorized' || code === 'storage/unauthenticated') {
+    return (
+      `Permission denied by Firebase Storage (${code}). Make sure you are signed in with a verified admin Google account and that storage.rules is deployed.` +
+      urlTip
+    );
+  }
+
+  if (code === 'storage/retry-limit-exceeded') {
+    return (
+      `Upload timed out because Firebase Storage did not respond (storage/retry-limit-exceeded). Check that Storage is enabled and CORS allows this domain.` +
+      urlTip
+    );
+  }
+
+  if (code === 'storage/quota-exceeded') {
+    return `Firebase Storage quota exceeded (storage/quota-exceeded). Upgrade your Firebase plan or free up storage space.${urlTip}`;
+  }
+
+  return `${fbErr?.message || `Unable to upload ${mediaLabel}.`}${urlTip}`;
+}
+
 async function uploadToFirebaseStorage(
   file: File,
   onProgress?: (percent: number) => void
@@ -80,13 +149,20 @@ async function uploadToFirebaseStorage(
     );
   }
 
+  if (!auth.currentUser) {
+    throw new Error(
+      'Direct file upload requires signing in with your verified admin Google account. Click "Sign In with Google" or paste a direct video URL instead.'
+    );
+  }
+
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '-').slice(0, 60) || 'media';
   const folder = isVideo ? 'catalog-videos' : 'catalog-images';
   const storageRef = ref(storage, `${folder}/${Date.now()}-${safeName}`);
+  const contentType = resolveUploadContentType(file, isVideo);
 
   return new Promise((resolve, reject) => {
     const task = uploadBytesResumable(storageRef, file, {
-      contentType: file.type || (isVideo ? 'video/mp4' : 'image/jpeg'),
+      contentType,
     });
     task.on(
       'state_changed',
@@ -96,16 +172,7 @@ async function uploadToFirebaseStorage(
         }
       },
       (err) => {
-        const msg = err?.message || 'Firebase Storage upload failed.';
-        if (msg.includes('storage/unauthorized') || msg.includes('404') || msg.includes('retry-limit')) {
-          reject(
-            new Error(
-              'Video file upload requires Express server or Firebase Storage rules. You can also paste a YouTube / Google Drive / MP4 link to save directly to Firebase.'
-            )
-          );
-          return;
-        }
-        reject(new Error(msg));
+        reject(new Error(formatStorageUploadError(err, isVideo)));
       },
       async () => {
         try {
