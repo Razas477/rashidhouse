@@ -2641,6 +2641,18 @@ export function AdminDashboardPage({
                 placeholder="https://... (.mp4, .webm, YouTube, Drive) or /uploads/main-video.mp4"
                 className="w-full bg-white border border-[#130D0A]/20 px-3 py-2 text-xs"
               />
+              <p className="text-[11px] text-[#130D0A]/65 leading-relaxed">
+                Fastest free option: upload your video to <strong>Shopify Admin → Content → Files</strong> (or Google Drive / YouTube) and paste its link above. For direct file uploads on Vercel, either configure Cloudinary env vars or enable{' '}
+                <a
+                  href="https://console.firebase.google.com/project/house-of-rashid/storage"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline text-[#4A1019] hover:text-[#130D0A]"
+                >
+                  Firebase Storage (house-of-rashid)
+                </a>{' '}
+                and deploy <code className="font-mono text-[10px]">storage.rules</code>.
+              </p>
             </div>
 
             {mainVideoError && (
