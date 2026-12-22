@@ -403,27 +403,24 @@ export function ProductDetailPage({
             </div>
           </div>
 
-          <div className="flex items-baseline gap-3 pb-4 border-b border-[#130D0A]/10">
-            {isComingSoon ? (
-              <span className="text-xl sm:text-2xl font-serif font-semibold text-[#4A1019] uppercase tracking-[0.14em]">
+          <div className="flex flex-wrap items-baseline gap-3 pb-4 border-b border-[#130D0A]/10">
+            <span className="text-2xl font-bold text-[#130D0A] tabular-nums">
+              {formatPKR(activePrice)}
+            </span>
+            {activeOldPrice && activeOldPrice > activePrice && (
+              <span className="text-base text-[#130D0A]/45 line-through tabular-nums">
+                {formatPKR(activeOldPrice)}
+              </span>
+            )}
+            {activeDiscount > 0 && (
+              <span className="bg-[#4A1019] text-[#F7F0E6] text-xs font-medium px-2.5 py-0.5 tabular-nums">
+                {activeDiscount}% OFF
+              </span>
+            )}
+            {isComingSoon && (
+              <span className="bg-[#130D0A] border border-[#C49A59]/70 text-[#DFBA7C] text-[11px] font-semibold uppercase tracking-[0.16em] px-2.5 py-0.5">
                 Coming Soon
               </span>
-            ) : (
-              <>
-                <span className="text-2xl font-bold text-[#130D0A] tabular-nums">
-                  {formatPKR(activePrice)}
-                </span>
-                {activeOldPrice && activeOldPrice > activePrice && (
-                  <span className="text-base text-[#130D0A]/45 line-through tabular-nums">
-                    {formatPKR(activeOldPrice)}
-                  </span>
-                )}
-                {activeDiscount > 0 && (
-                  <span className="bg-[#4A1019] text-[#F7F0E6] text-xs font-medium px-2.5 py-0.5 tabular-nums">
-                    {activeDiscount}% OFF
-                  </span>
-                )}
-              </>
             )}
           </div>
 

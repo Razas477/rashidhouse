@@ -113,18 +113,90 @@ export function handleFirestoreError(
 
 export function isFirestoreOfflineError(error: unknown): boolean {
   if (!error) return false;
-  const code = typeof (error as { code?: unknown }).code === 'string'
-    ? (error as { code: string }).code.toLowerCase()
-    : '';
+  const code =
+    typeof (error as { code?: unknown }).code === 'string'
+      ? (error as { code: string }).code.toLowerCase()
+      : '';
   const message = error instanceof Error ? error.message : String(error);
   const lower = message.toLowerCase();
-  return (
+  if (
     code === 'unavailable' ||
-    lower.includes('the client is offline') ||
+    code === 'failed-precondition' ||
+    lower.includes('client is offline') ||
+    lower.includes('failed to get document') ||
     lower.includes('permission denied on the service') ||
     lower.includes('service firestore.googleapis.com') ||
-    lower.includes('could not reach cloud firestore backend')
+    lower.includes('could not reach cloud firestore backend') ||
+    lower.includes('network-request-failed')
+  ) {
+    return true;
+  }
+  if (message.trim().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(message) as { error?: unknown };
+      if (typeof parsed.error === 'string') {
+        const inner = parsed.error.toLowerCase();
+        return (
+          inner.includes('client is offline') ||
+          inner.includes('failed to get document') ||
+          inner.includes('permission denied on the service') ||
+          inner.includes('service firestore.googleapis.com') ||
+          inner.includes('could not reach cloud firestore backend') ||
+          inner.includes('unavailable')
+        );
+      }
+    } catch {
+      // Ignore non-JSON error strings
+    }
+  }
+  return false;
+}
+
+export const FIRESTORE_SERVICE_DISABLED_MESSAGE =
+  'Cloud Firestore API is currently disabled or blocked for project house-of-rashid (HTTP 403 PERMISSION_DENIED). Enable Cloud Firestore API and create the (default) database in Firebase Console (house-of-rashid → Build → Firestore Database), then try again.';
+
+export const FIRESTORE_OFFLINE_MESSAGE =
+  'Cloud Firestore is currently unreachable. Please check your internet connection and verify the (default) Firestore database is enabled in Firebase Console (house-of-rashid), then try again.';
+
+function isFirestoreServiceDisabledError(error: unknown): boolean {
+  if (!error) return false;
+  const message = (error instanceof Error ? error.message : String(error)).toLowerCase();
+  return (
+    message.includes('permission denied on the service') ||
+    message.includes('service firestore.googleapis.com') ||
+    message.includes('cloud firestore api has not been used') ||
+    message.includes('access_denied')
   );
+}
+
+export function formatFirestoreUserError(error: unknown, fallback = 'Something went wrong. Please try again.'): string {
+  if (isFirestoreServiceDisabledError(error)) {
+    return FIRESTORE_SERVICE_DISABLED_MESSAGE;
+  }
+  if (isFirestoreOfflineError(error)) {
+    return FIRESTORE_OFFLINE_MESSAGE;
+  }
+  const raw = error instanceof Error ? error.message : String(error || '').trim();
+  if (!raw) return fallback;
+  if (raw.trim().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(raw) as { error?: unknown };
+      if (typeof parsed.error === 'string' && parsed.error.trim()) {
+        const inner = parsed.error.trim();
+        if (inner.toLowerCase().includes('missing or insufficient permissions')) {
+          return 'Permission denied by Firestore rules. Ensure your admin Google account is verified and firestore.rules are deployed.';
+        }
+        return inner;
+      }
+    } catch {
+      // Fall through to fallback
+    }
+    return fallback;
+  }
+  if (raw.toLowerCase().includes('missing or insufficient permissions')) {
+    return 'Permission denied by Firestore rules. Ensure your admin Google account is verified and firestore.rules are deployed.';
+  }
+  return raw;
 }
 
 async function testConnection() {

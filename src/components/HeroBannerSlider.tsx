@@ -9,6 +9,7 @@ import {
   SLIDER_CATEGORY_ORDER,
   type SliderCategorySlug,
 } from '../data/storefrontLayout';
+import { isComingSoonProduct } from '../data/catalog';
 import royalRidgeBanner from '../assets/images/hero_banner_royal_ridge_1796905537916.jpg';
 import roseveilBanner from '../assets/images/hero_banner_roseveil_1796905538784.jpg';
 import deepEmberBanner from '../assets/images/hero_banner_deep_ember_1796905537890.jpg';
@@ -26,6 +27,8 @@ export interface HeroSlide {
   ctaLabel: string;
   image: string;
   alt: string;
+  isComingSoon?: boolean;
+  isStudioShot?: boolean;
 }
 
 const FLAGSHIP_PERFUME_SLIDES: HeroSlide[] = [
@@ -122,10 +125,21 @@ export function HeroBannerSlider({ products, navigate }: HeroBannerSliderProps) 
       decor: new Set([DECOR_BOARD_SLIDE.image]),
     };
 
+    const priorityPerfumeSlugs = new Set(['rashid-gold', 'oud']);
+    const featuredNewPerfumeSlides: HeroSlide[] = [];
+    const regularByCategory: Record<SliderCategorySlug, HeroSlide[]> = {
+      perfumes: [],
+      watches: [],
+      bags: [],
+      decor: [],
+    };
+
     for (const product of products) {
       const cat = product.category_slug as SliderCategorySlug;
       if (!SLIDER_CATEGORY_ORDER.includes(cat)) continue;
 
+      const isComingSoon = isComingSoonProduct(product);
+      const isStudioShot = isComingSoon || priorityPerfumeSlugs.has(product.slug.toLowerCase());
       const urls =
         product.images && product.images.length > 0
           ? product.images.map((img) => img.image_url).filter(Boolean)
@@ -135,20 +149,37 @@ export function HeroBannerSlider({ products, navigate }: HeroBannerSliderProps) 
         if (seenUrlsByCat[cat].has(imgUrl)) return;
         seenUrlsByCat[cat].add(imgUrl);
 
-        byCategory[cat].push({
+        const slide: HeroSlide = {
           id: `${cat}-${product.id}-${imgIdx}`,
           categorySlug: cat,
           title: product.name,
           categoryLabel: `${SLIDER_CATEGORY_LABELS[cat]} · ${product.brand || 'House of Rashid'}`,
           tagline: product.short_description,
-          priceLabel: formatPKR(product.price),
+          priceLabel: isComingSoon
+            ? `Coming Soon · ${formatPKR(product.price)}${
+                product.discount_percent > 0 ? ` (-${product.discount_percent}%)` : ''
+              }`
+            : formatPKR(product.price),
           route: { page: 'product', slug: product.slug },
-          ctaLabel: 'View Piece',
+          ctaLabel: isComingSoon ? 'Coming Soon' : 'View Piece',
           image: imgUrl,
           alt: `${product.name} — ${SLIDER_CATEGORY_LABELS[cat]} photo ${imgIdx + 1}`,
-        });
+          isComingSoon,
+          isStudioShot,
+        };
+
+        if (cat === 'perfumes' && isStudioShot && imgIdx === 0) {
+          featuredNewPerfumeSlides.push(slide);
+        } else {
+          regularByCategory[cat].push(slide);
+        }
       });
     }
+
+    byCategory.perfumes.push(...featuredNewPerfumeSlides, ...regularByCategory.perfumes);
+    byCategory.watches.push(...regularByCategory.watches);
+    byCategory.bags.push(...regularByCategory.bags);
+    byCategory.decor.push(...regularByCategory.decor);
 
     return SLIDER_CATEGORY_ORDER.flatMap((slug) => byCategory[slug]);
   }, [products]);
@@ -291,7 +322,9 @@ export function HeroBannerSlider({ products, navigate }: HeroBannerSliderProps) 
           return (
             <div
               key={slide.id}
-              className="w-full h-full shrink-0 relative bg-[#090605]"
+              className={`w-full h-full shrink-0 relative ${
+                slide.isStudioShot ? 'bg-white' : 'bg-[#090605]'
+              }`}
             >
               <img
                 src={slide.image}
@@ -303,12 +336,26 @@ export function HeroBannerSlider({ products, navigate }: HeroBannerSliderProps) 
                 decoding={idx === 0 ? 'sync' : 'async'}
                 fetchPriority={idx === 0 ? 'high' : 'low'}
                 referrerPolicy="no-referrer"
-                className={`w-full h-full object-cover ${
-                  slide.categorySlug === 'bags'
-                    ? 'object-[50%_20%] sm:object-[65%_22%]'
-                    : 'object-center sm:object-[68%_center]'
+                className={`w-full h-full ${
+                  slide.isStudioShot
+                    ? 'object-contain object-center p-6 sm:p-10 md:p-12 pb-20 sm:pb-24'
+                    : `object-cover ${
+                        slide.categorySlug === 'bags'
+                          ? 'object-[50%_20%] sm:object-[65%_22%]'
+                          : 'object-center sm:object-[68%_center]'
+                      }`
                 }`}
               />
+              {slide.isComingSoon && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-[#090605]/55 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center"
+                >
+                  <span className="px-6 py-2.5 border border-[#C49A59]/80 bg-[#090605]/80 text-[#DFBA7C] font-serif text-lg sm:text-2xl tracking-[0.26em] uppercase">
+                    Coming Soon
+                  </span>
+                </div>
+              )}
             </div>
           );
         })}
@@ -350,9 +397,13 @@ export function HeroBannerSlider({ products, navigate }: HeroBannerSliderProps) 
                   }
                   handleLinkClick(e, activeSlide.route, navigate);
                 }}
-                className="px-5 sm:px-6 py-2.5 bg-[#C49A59] hover:bg-[#DFBA7C] text-[#130D0A] text-[11px] font-semibold uppercase tracking-[0.2em] transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7F0E6]"
+                className={`px-5 sm:px-6 py-2.5 text-[11px] font-semibold uppercase tracking-[0.2em] transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7F0E6] ${
+                  activeSlide.isComingSoon
+                    ? 'bg-[#130D0A] border border-[#C49A59] text-[#DFBA7C] hover:bg-[#4A1019]'
+                    : 'bg-[#C49A59] hover:bg-[#DFBA7C] text-[#130D0A]'
+                }`}
               >
-                <span>Shop Now</span>
+                <span>{activeSlide.isComingSoon ? 'Coming Soon' : 'Shop Now'}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </a>
             </div>

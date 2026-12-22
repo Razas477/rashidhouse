@@ -255,6 +255,8 @@ export function initDatabase() {
       [56, 4, 'Royal Roman 3D Acrylic Wall Clock', 'royal-roman-3d-acrylic-wall-clock', 'House of Rashid Decor', 'HR-DEC-008', 6000, 7500, 20, 22, 'Unisex', '3D Acrylic Clocks', '', '', '', 'Gold Black', 'Size: 1 × 2 ft (Round) · Silent Sweep Clock · Warm Backlit Halo', 'Round 1 × 2 ft 3D black & mirror gold Roman numeral wall clock with arabesque center medallion.', 'Architectural round 3D acrylic wall clock crafted with raised mirror gold Roman numerals, filigree centerpiece, silent sweep quartz hands, and warm rear ambient glow. Standard round size: 1 × 2 ft (custom sizes available on WhatsApp).', 1, 0, 1, 4.97, 37, 0, ['/assets/decor/roman-numeral-acrylic-clock.jpg']],
       [57, 4, 'House of Rashid Custom Business Signboard', 'house-of-rashid-custom-business-signboard', 'House of Rashid Decor', 'HR-DEC-009', 4800, 6000, 20, 15, 'Unisex', '3D Acrylic Signboards', '', '', '', 'Gold Black', 'Size: 1 × 2 ft · Custom Brand Name & Logo · Warm LED Halo', '1 × 2 ft custom 3D mirror gold & black acrylic business signboard personalized with your logo, website, and contacts.', 'Executive rounded-rectangle 3D acrylic office, salon, and boutique signboard tailored with your custom brand crest, tagline, social handles, and WhatsApp number in mirror gold with warm ambient LED halo. Standard size: 1 × 2 ft (any custom dimension crafted to order).', 1, 0, 1, 4.98, 29, 0, ['/assets/decor/house-of-rashid-business-board.jpg']],
       [58, 4, 'Durood-o-Salaam 3D Acrylic Signboard', 'durood-o-salaam-3d-acrylic-signboard', 'House of Rashid Decor', 'HR-DEC-010', 4800, 6000, 20, 18, 'Unisex', '3D Acrylic Signboards', '', '', '', 'Gold Black', 'Size: 1 × 2 ft · Mirror Gold Calligraphy · Warm LED Halo', '1 × 2 ft 3D mirror gold & black acrylic Durood-o-Salaam wall signboard with ornate side borders.', 'Refined 3D acrylic entrance and living-room signboard displaying Ya Rasool Allah / Ya Habib Allah Durood-o-Salaam calligraphy in mirror gold acrylic with brass-toned mounting pins and soft warm backlighting. Standard size: 1 × 2 ft (custom sizes available on WhatsApp).', 1, 1, 1, 4.99, 48, 0, ['/assets/decor/durood-o-salaam-gold-board.jpg']],
+      [59, 1, 'Rashid Gold', 'rashid-gold', 'House of Rashid', 'HR-PRF-006', 5199, 6499, 20, 30, 'Unisex', 'Signature Extrait', 'Oriental', '', '', 'Emerald Teal', '50 ml / 1.7 fl oz · Natural Spray · Oriental Notes', 'Signature House of Rashid release presented in an emerald-teal gold-lined keepsake cylinder.', 'Rashid Gold (50 ml | 1.7 fl oz) is a signature release from House of Rashid, bottled in sapphire-blue glass with a black-and-gold cap and presented inside our emerald-teal keepsake cylinder.', 1, 1, 1, 5.0, 12, 0, ['/assets/aistudio/WhatsApp_Image_2026-12-20_at_6.15.37_PM__1__8ec9496a.jpeg', '/assets/aistudio/WhatsApp_Image_2026-12-20_at_6.15.37_PM_0b6f6ea0.jpeg', '/assets/aistudio/WhatsApp_Image_2026-12-20_at_6.15.36_PM_2c120c8b.jpeg']],
+      [60, 1, 'OUD', 'oud', 'House of Rashid', 'HR-PRF-007', 4399, 5499, 20, 30, 'Unisex', 'Royal Reserve', 'Woody', '', '', 'Charcoal Obsidian', '50 ml / 1.7 fl oz · Natural Spray · Woody Oud Notes', 'Signature House of Rashid Oud edition presented in a matte charcoal gold-lined keepsake cylinder.', 'OUD (50 ml | 1.7 fl oz) is a signature release from House of Rashid, housed in deep obsidian-plum glass with a sculpted black cap and our signature charcoal keepsake cylinder.', 1, 1, 1, 5.0, 9, 0, ['/assets/aistudio/WhatsApp_Image_2026-12-20_at_6.15.48_PM_27f8d2d5.jpeg', '/assets/aistudio/WhatsApp_Image_2026-12-20_at_6.15.47_PM_7bf2fbf7.jpeg', '/assets/aistudio/WhatsApp_Image_2026-12-20_at_6.15.48_PM__1__d1b348e2.jpeg']],
     ];
 
     for (const p of seedProducts) {
@@ -421,6 +423,8 @@ export function initDatabase() {
     [56, 4, 'Royal Roman 3D Acrylic Wall Clock', 'royal-roman-3d-acrylic-wall-clock', 'House of Rashid Decor', 'HR-DEC-008', 6000, 7500, 20, 22, 'Unisex', '3D Acrylic Clocks', '', '', '', 'Gold Black', 'Size: 1 × 2 ft (Round) · Silent Sweep Clock · Warm Backlit Halo', 'Round 1 × 2 ft 3D black & mirror gold Roman numeral wall clock with arabesque center medallion.', 'Architectural round 3D acrylic wall clock crafted with raised mirror gold Roman numerals, filigree centerpiece, silent sweep quartz hands, and warm rear ambient glow. Standard round size: 1 × 2 ft (custom sizes available on WhatsApp).', 1, 0, 1, 4.97, 37, 0, ['/assets/decor/roman-numeral-acrylic-clock.jpg']],
     [57, 4, 'House of Rashid Custom Business Signboard', 'house-of-rashid-custom-business-signboard', 'House of Rashid Decor', 'HR-DEC-009', 4800, 6000, 20, 15, 'Unisex', '3D Acrylic Signboards', '', '', '', 'Gold Black', 'Size: 1 × 2 ft · Custom Brand Name & Logo · Warm LED Halo', '1 × 2 ft custom 3D mirror gold & black acrylic business signboard personalized with your logo, website, and contacts.', 'Executive rounded-rectangle 3D acrylic office, salon, and boutique signboard tailored with your custom brand crest, tagline, social handles, and WhatsApp number in mirror gold with warm ambient LED halo. Standard size: 1 × 2 ft (any custom dimension crafted to order).', 1, 0, 1, 4.98, 29, 0, ['/assets/decor/house-of-rashid-business-board.jpg']],
     [58, 4, 'Durood-o-Salaam 3D Acrylic Signboard', 'durood-o-salaam-3d-acrylic-signboard', 'House of Rashid Decor', 'HR-DEC-010', 4800, 6000, 20, 18, 'Unisex', '3D Acrylic Signboards', '', '', '', 'Gold Black', 'Size: 1 × 2 ft · Mirror Gold Calligraphy · Warm LED Halo', '1 × 2 ft 3D mirror gold & black acrylic Durood-o-Salaam wall signboard with ornate side borders.', 'Refined 3D acrylic entrance and living-room signboard displaying Ya Rasool Allah / Ya Habib Allah Durood-o-Salaam calligraphy in mirror gold acrylic with brass-toned mounting pins and soft warm backlighting. Standard size: 1 × 2 ft (custom sizes available on WhatsApp).', 1, 1, 1, 4.99, 48, 0, ['/assets/decor/durood-o-salaam-gold-board.jpg']],
+    [59, 1, 'Rashid Gold', 'rashid-gold', 'House of Rashid', 'HR-PRF-006', 5199, 6499, 20, 30, 'Unisex', 'Signature Extrait', 'Oriental', '', '', 'Emerald Teal', '50 ml / 1.7 fl oz · Natural Spray · Oriental Notes', 'Signature House of Rashid release presented in an emerald-teal gold-lined keepsake cylinder.', 'Rashid Gold (50 ml | 1.7 fl oz) is a signature release from House of Rashid, bottled in sapphire-blue glass with a black-and-gold cap and presented inside our emerald-teal keepsake cylinder.', 1, 1, 1, 5.0, 12, 0, ['/assets/aistudio/WhatsApp_Image_2026-12-20_at_6.15.37_PM__1__8ec9496a.jpeg', '/assets/aistudio/WhatsApp_Image_2026-12-20_at_6.15.37_PM_0b6f6ea0.jpeg', '/assets/aistudio/WhatsApp_Image_2026-12-20_at_6.15.36_PM_2c120c8b.jpeg']],
+    [60, 1, 'OUD', 'oud', 'House of Rashid', 'HR-PRF-007', 4399, 5499, 20, 30, 'Unisex', 'Royal Reserve', 'Woody', '', '', 'Charcoal Obsidian', '50 ml / 1.7 fl oz · Natural Spray · Woody Oud Notes', 'Signature House of Rashid Oud edition presented in a matte charcoal gold-lined keepsake cylinder.', 'OUD (50 ml | 1.7 fl oz) is a signature release from House of Rashid, housed in deep obsidian-plum glass with a sculpted black cap and our signature charcoal keepsake cylinder.', 1, 1, 1, 5.0, 9, 0, ['/assets/aistudio/WhatsApp_Image_2026-12-20_at_6.15.48_PM_27f8d2d5.jpeg', '/assets/aistudio/WhatsApp_Image_2026-12-20_at_6.15.47_PM_7bf2fbf7.jpeg', '/assets/aistudio/WhatsApp_Image_2026-12-20_at_6.15.48_PM__1__d1b348e2.jpeg']],
   ];
 
   const checkExistingProd = db.prepare('SELECT id, price, discount_percent FROM products WHERE id = ? OR slug = ?');
@@ -518,6 +522,50 @@ export function initDatabase() {
     }
   }
 
+  // Promote Rashid Gold (59) & OUD (60) out of Coming Soon if previously saved in SQLite
+  db.prepare(
+    "UPDATE products SET sub_collection = 'Signature Extrait', stock = CASE WHEN stock <= 0 THEN 30 ELSE stock END, price = 5199, old_price = 6499, discount_percent = 20, is_best_seller = 1, featured = 1, scent_notes = '50 ml / 1.7 fl oz · Natural Spray · Oriental Notes', short_description = 'Signature House of Rashid release presented in an emerald-teal gold-lined keepsake cylinder.', description = 'Rashid Gold (50 ml | 1.7 fl oz) is a signature release from House of Rashid, bottled in sapphire-blue glass with a black-and-gold cap and presented inside our emerald-teal keepsake cylinder.' WHERE id = 59 AND sub_collection = 'Coming Soon'"
+  ).run();
+  db.prepare(
+    "UPDATE products SET sub_collection = 'Royal Reserve', stock = CASE WHEN stock <= 0 THEN 30 ELSE stock END, price = 4399, old_price = 5499, discount_percent = 20, is_best_seller = 1, featured = 1, scent_notes = '50 ml / 1.7 fl oz · Natural Spray · Woody Oud Notes', short_description = 'Signature House of Rashid Oud edition presented in a matte charcoal gold-lined keepsake cylinder.', description = 'OUD (50 ml | 1.7 fl oz) is a signature release from House of Rashid, housed in deep obsidian-plum glass with a sculpted black cap and our signature charcoal keepsake cylinder.' WHERE id = 60 AND sub_collection = 'Coming Soon'"
+  ).run();
+
+  // Reorder Rashid Gold (59) & OUD (60) images in existing SQLite DBs to match earlier perfumes:
+  // 1st: single bottle only, 2nd: box only (hover swap), 3rd: box + bottle set
+  const newPerfumeImageOrder: Array<[number, string, string[]]> = [
+    [
+      59,
+      '/assets/aistudio/WhatsApp_Image_2026-12-20_at_6.15.36_PM_2c120c8b.jpeg',
+      [
+        '/assets/aistudio/WhatsApp_Image_2026-12-20_at_6.15.37_PM__1__8ec9496a.jpeg',
+        '/assets/aistudio/WhatsApp_Image_2026-12-20_at_6.15.37_PM_0b6f6ea0.jpeg',
+        '/assets/aistudio/WhatsApp_Image_2026-12-20_at_6.15.36_PM_2c120c8b.jpeg',
+      ],
+    ],
+    [
+      60,
+      '/assets/aistudio/WhatsApp_Image_2026-12-20_at_6.15.48_PM__1__d1b348e2.jpeg',
+      [
+        '/assets/aistudio/WhatsApp_Image_2026-12-20_at_6.15.48_PM_27f8d2d5.jpeg',
+        '/assets/aistudio/WhatsApp_Image_2026-12-20_at_6.15.47_PM_7bf2fbf7.jpeg',
+        '/assets/aistudio/WhatsApp_Image_2026-12-20_at_6.15.48_PM__1__d1b348e2.jpeg',
+      ],
+    ],
+  ];
+  for (const [pid, oldPrimarySetUrl, orderedImgs] of newPerfumeImageOrder) {
+    const currentImgs = getPerfImgs.all(pid) as Array<{ image_url: string }>;
+    if (currentImgs.length > 0 && currentImgs[0].image_url === oldPrimarySetUrl) {
+      const extraImgs = currentImgs
+        .map((r) => r.image_url)
+        .filter((u) => !orderedImgs.includes(u));
+      const finalImgs = [...orderedImgs, ...extraImgs];
+      delPerfImg.run(pid);
+      finalImgs.forEach((imgUrl, idx) => {
+        insPerfImg.run(pid, imgUrl, idx === 0 ? 1 : 0, idx + 1);
+      });
+    }
+  }
+
   // Upgrade previously seeded 3D acrylic decor prices/sizes (ids 53..58) in existing SQLite DBs to exact 20% off rates & dimensions
   const syncLegacyDecorStmt = db.prepare(
     'UPDATE products SET price = ?, old_price = ?, discount_percent = ?, scent_notes = ?, short_description = ?, description = ? WHERE id = ? AND price = ?'
@@ -579,7 +627,7 @@ export function initDatabase() {
       ['shipping_fee_pkr', '0'],
       ['bank_transfer_instructions', 'Configure Bank IBAN, JazzCash, and Easypaisa details in Admin Settings before enabling manual transfers.'],
       ['hero_video_url', ''],
-      ['campaign_video_url', '/assets/aistudio/1796802781306369_9e705fe4.mp4']
+      ['campaign_video_url', '/assets/aistudio/WhatsApp_Video_2026-12-20_at_8.00.06_PM_c1c46721.mp4']
     ];
     for (const [k, v] of defaults) {
       insertSet.run(k, v);
@@ -588,8 +636,9 @@ export function initDatabase() {
     db.prepare("UPDATE website_settings SET setting_value = '+92 300 4105863' WHERE setting_key = 'contact_phone' AND setting_value = 'Set store phone in Admin Settings'").run();
     db.prepare("UPDATE website_settings SET setting_value = '+92 300 4105863' WHERE setting_key = 'contact_whatsapp' AND setting_value IN ('Set WhatsApp number in Admin Settings', '0300 4105863')").run();
     db.prepare("INSERT OR IGNORE INTO website_settings (setting_key, setting_value) VALUES ('hero_video_url', '')").run();
-    db.prepare("INSERT OR IGNORE INTO website_settings (setting_key, setting_value) VALUES ('campaign_video_url', '/assets/aistudio/1796802781306369_9e705fe4.mp4')").run();
-    db.prepare("UPDATE website_settings SET setting_value = '/assets/aistudio/1796802781306369_9e705fe4.mp4' WHERE setting_key = 'campaign_video_url' AND (setting_value IS NULL OR setting_value = '')").run();
-    db.prepare("UPDATE website_settings SET setting_value = replace(setting_value, '/assets/aistudio/1796659589322626_35f34a26.mp4', '/assets/aistudio/1796802781306369_9e705fe4.mp4') WHERE setting_key = 'campaign_video_url' AND setting_value LIKE '%1796659589322626_35f34a26%'").run();
+    db.prepare("INSERT OR IGNORE INTO website_settings (setting_key, setting_value) VALUES ('campaign_video_url', '/assets/aistudio/WhatsApp_Video_2026-12-20_at_8.00.06_PM_c1c46721.mp4')").run();
+    db.prepare("UPDATE website_settings SET setting_value = '/assets/aistudio/WhatsApp_Video_2026-12-20_at_8.00.06_PM_c1c46721.mp4' WHERE setting_key = 'campaign_video_url' AND (setting_value IS NULL OR setting_value = '')").run();
+    db.prepare("UPDATE website_settings SET setting_value = replace(setting_value, '/assets/aistudio/1796659589322626_35f34a26.mp4', '/assets/aistudio/WhatsApp_Video_2026-12-20_at_8.00.06_PM_c1c46721.mp4') WHERE setting_key = 'campaign_video_url' AND setting_value LIKE '%1796659589322626_35f34a26%'").run();
+    db.prepare("UPDATE website_settings SET setting_value = replace(setting_value, '/assets/aistudio/1796802781306369_9e705fe4.mp4', '/assets/aistudio/WhatsApp_Video_2026-12-20_at_8.00.06_PM_c1c46721.mp4') WHERE setting_key = 'campaign_video_url' AND setting_value LIKE '%1796802781306369_9e705fe4%'").run();
   }
 }

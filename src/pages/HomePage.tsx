@@ -7,6 +7,7 @@ import { CinematicCampaign } from '../components/CinematicCampaign';
 import { HeroBannerSlider } from '../components/HeroBannerSlider';
 import { handleLinkClick, routeToPath } from '../lib/routing';
 import { CATEGORY_CIRCLES, HOME_SECTION_ORDER, type HomeSectionId } from '../data/storefrontLayout';
+import { isComingSoonProduct } from '../data/catalog';
 
 interface HomePageProps {
   settings: Record<string, string>;
@@ -74,7 +75,14 @@ export function HomePage({
     .slice(0, 6);
 
   const activeReview = reviews[reviewIdx] || reviews[0];
-  const runwayItems = bestSellers.length > 0 ? [...bestSellers, ...bestSellers] : [];
+  const comingSoonPerfumes = allProducts.filter(
+    (p) => p.category_slug === 'perfumes' && isComingSoonProduct(p)
+  );
+  const runwayBase = [
+    ...bestSellers,
+    ...comingSoonPerfumes.filter((cs) => !bestSellers.some((b) => b.id === cs.id)),
+  ];
+  const runwayItems = runwayBase.length > 0 ? [...runwayBase, ...runwayBase] : [];
 
   function renderSection(sectionId: HomeSectionId) {
     switch (sectionId) {

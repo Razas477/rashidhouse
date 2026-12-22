@@ -113,7 +113,7 @@ export default function App() {
   const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
   const [allProducts, setAllProducts] = useState<Product[]>(DEFAULT_PRODUCTS);
   const [bestSellers, setBestSellers] = useState<Product[]>(() =>
-    DEFAULT_PRODUCTS.filter((p) => p.is_best_seller === 1).slice(0, 6)
+    DEFAULT_PRODUCTS.filter((p) => p.is_best_seller === 1).slice(0, 8)
   );
   const [featuredProducts, setFeaturedProducts] = useState<Product[]>(() =>
     DEFAULT_PRODUCTS.filter((p) => p.featured === 1)
@@ -261,12 +261,15 @@ export default function App() {
       ]);
       if (shopifyProducts && shopifyProducts.length > 0) {
         const shopifySlugs = new Set(shopifyProducts.map((p) => p.slug.toLowerCase()));
-        const comingSoonExtras = DEFAULT_PRODUCTS.filter(
-          (p) => isComingSoonProduct(p) && !shopifySlugs.has(p.slug.toLowerCase())
+        const extraCatalogSlugs = new Set(['rashid-gold', 'oud']);
+        const extraLocalPerfumes = DEFAULT_PRODUCTS.filter(
+          (p) =>
+            (isComingSoonProduct(p) || extraCatalogSlugs.has(p.slug.toLowerCase())) &&
+            !shopifySlugs.has(p.slug.toLowerCase())
         );
         const combinedShopifyProducts =
-          comingSoonExtras.length > 0
-            ? [...shopifyProducts, ...comingSoonExtras]
+          extraLocalPerfumes.length > 0
+            ? [...shopifyProducts, ...extraLocalPerfumes]
             : shopifyProducts;
         setShopifyActive(true);
         setSettings({ ...DEFAULT_SETTINGS, ...fsData.settings, ...(bootstrapRes?.settings || {}) });
@@ -276,7 +279,7 @@ export default function App() {
             : DEFAULT_CATEGORIES
         );
         setAllProducts(combinedShopifyProducts);
-        setBestSellers(combinedShopifyProducts.filter((p) => p.is_best_seller === 1).slice(0, 6));
+        setBestSellers(combinedShopifyProducts.filter((p) => p.is_best_seller === 1).slice(0, 8));
         setFeaturedProducts(combinedShopifyProducts.filter((p) => p.featured === 1));
         setReviews(
           fsData.reviews.length > 0
@@ -300,7 +303,7 @@ export default function App() {
       setSettings({ ...DEFAULT_SETTINGS, ...fsData.settings });
       setCategories(fsData.categories.length > 0 ? fsData.categories : DEFAULT_CATEGORIES);
       setAllProducts(mergedProducts);
-      setBestSellers(mergedProducts.filter((p) => p.is_best_seller === 1).slice(0, 6));
+      setBestSellers(mergedProducts.filter((p) => p.is_best_seller === 1).slice(0, 8));
       setFeaturedProducts(mergedProducts.filter((p) => p.featured === 1));
       setReviews(fsData.reviews.length > 0 ? fsData.reviews : DEFAULT_REVIEWS);
       return;
@@ -323,7 +326,7 @@ export default function App() {
       setAllProducts(mergedFallbackProducts);
       setBestSellers(
         mergedFallbackProducts.filter((p) => p.is_best_seller === 1).length > 0
-          ? mergedFallbackProducts.filter((p) => p.is_best_seller === 1).slice(0, 6)
+          ? mergedFallbackProducts.filter((p) => p.is_best_seller === 1).slice(0, 8)
           : bootstrapRes.bestSellers
       );
       setFeaturedProducts(
@@ -336,7 +339,7 @@ export default function App() {
       setSettings({ ...DEFAULT_SETTINGS, ...fsData.settings });
       setCategories(DEFAULT_CATEGORIES);
       setAllProducts(mergedFallbackProducts);
-      setBestSellers(mergedFallbackProducts.filter((p) => p.is_best_seller === 1).slice(0, 6));
+      setBestSellers(mergedFallbackProducts.filter((p) => p.is_best_seller === 1).slice(0, 8));
       setFeaturedProducts(mergedFallbackProducts.filter((p) => p.featured === 1));
       setReviews(DEFAULT_REVIEWS);
     }

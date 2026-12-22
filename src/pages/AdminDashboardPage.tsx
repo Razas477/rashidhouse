@@ -36,7 +36,7 @@ import {
   parseProductVideo,
   serializeCampaignVideoUrls,
 } from '../lib/media';
-import { signInWithGoogle, signOutFirebase } from '../firebase';
+import { formatFirestoreUserError, signInWithGoogle, signOutFirebase } from '../firebase';
 import {
   bookTcsShipmentInFirebase,
   checkIsFirebaseAdmin,
@@ -241,11 +241,17 @@ export function AdminDashboardPage({
     const normalizedSettings = {
       ...activeSettings,
       campaign_video_url: (
-        activeSettings.campaign_video_url || '/assets/aistudio/1796802781306369_9e705fe4.mp4'
-      ).replaceAll(
-        '/assets/aistudio/1796659589322626_35f34a26.mp4',
-        '/assets/aistudio/1796802781306369_9e705fe4.mp4'
-      ),
+        activeSettings.campaign_video_url ||
+        '/assets/aistudio/WhatsApp_Video_2026-12-20_at_8.00.06_PM_c1c46721.mp4'
+      )
+        .replaceAll(
+          '/assets/aistudio/1796659589322626_35f34a26.mp4',
+          '/assets/aistudio/WhatsApp_Video_2026-12-20_at_8.00.06_PM_c1c46721.mp4'
+        )
+        .replaceAll(
+          '/assets/aistudio/1796802781306369_9e705fe4.mp4',
+          '/assets/aistudio/WhatsApp_Video_2026-12-20_at_8.00.06_PM_c1c46721.mp4'
+        ),
     };
     setData({
       seeded: fsOverview.seeded,
@@ -279,16 +285,49 @@ export function AdminDashboardPage({
     const normalizedSettings = {
       ...res.settings,
       campaign_video_url: (
-        res.settings.campaign_video_url || '/assets/aistudio/1796802781306369_9e705fe4.mp4'
-      ).replaceAll(
-        '/assets/aistudio/1796659589322626_35f34a26.mp4',
-        '/assets/aistudio/1796802781306369_9e705fe4.mp4'
-      ),
+        res.settings.campaign_video_url ||
+        '/assets/aistudio/WhatsApp_Video_2026-12-20_at_8.00.06_PM_c1c46721.mp4'
+      )
+        .replaceAll(
+          '/assets/aistudio/1796659589322626_35f34a26.mp4',
+          '/assets/aistudio/WhatsApp_Video_2026-12-20_at_8.00.06_PM_c1c46721.mp4'
+        )
+        .replaceAll(
+          '/assets/aistudio/1796802781306369_9e705fe4.mp4',
+          '/assets/aistudio/WhatsApp_Video_2026-12-20_at_8.00.06_PM_c1c46721.mp4'
+        ),
     };
     setData({ ...res, settings: normalizedSettings });
     setSettingsDraft(normalizedSettings);
     setMainVideoInput(
       extractCampaignVideoUrls(normalizedSettings.campaign_video_url)[0] ||
+        DEFAULT_CAMPAIGN_VIDEO_URL
+    );
+  }
+
+  function applyOfflineAdminFallback() {
+    setData({
+      seeded: false,
+      offline: true,
+      metrics: {
+        total_orders: 0,
+        pending_orders: 0,
+        total_revenue: 0,
+        total_products: fallbackProducts.length,
+        total_customers: 0,
+      },
+      orders: [],
+      products: fallbackProducts,
+      categories: fallbackCategories,
+      customers: [],
+      reviews: fallbackReviews,
+      messages: [],
+      subscribers: [],
+      settings: fallbackSettings,
+    });
+    setSettingsDraft(fallbackSettings);
+    setMainVideoInput(
+      extractCampaignVideoUrls(fallbackSettings.campaign_video_url)[0] ||
         DEFAULT_CAMPAIGN_VIDEO_URL
     );
   }
@@ -304,25 +343,7 @@ export function AdminDashboardPage({
             setAuthed(true);
             setNeedsSetup(false);
             await loadFirestoreOverview().catch(() => {
-              setData({
-                seeded: false,
-                metrics: {
-                  total_orders: 0,
-                  pending_orders: 0,
-                  total_revenue: 0,
-                  total_products: fallbackProducts.length,
-                  total_customers: 0,
-                },
-                orders: [],
-                products: fallbackProducts,
-                categories: fallbackCategories,
-                customers: [],
-                reviews: fallbackReviews,
-                messages: [],
-                subscribers: [],
-                settings: fallbackSettings,
-              });
-              setSettingsDraft(fallbackSettings);
+              applyOfflineAdminFallback();
             });
             return;
           }
@@ -370,9 +391,12 @@ export function AdminDashboardPage({
       }
       setIsFirebaseAdmin(true);
       setAuthed(true);
-      await loadFirestoreOverview();
+      setNeedsSetup(false);
+      await loadFirestoreOverview().catch(() => {
+        applyOfflineAdminFallback();
+      });
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Google Admin sign-in failed.');
+      setAuthError(formatFirestoreUserError(err, 'Google Admin sign-in failed.'));
     }
   }
 
@@ -413,6 +437,8 @@ export function AdminDashboardPage({
       await loadFirestoreOverview();
       await onSettingsChanged();
       setNotice('Storefront catalog synchronized to Firestore.');
+    } catch (err) {
+      setNotice(formatFirestoreUserError(err, 'Unable to sync catalog to Firestore.'));
     } finally {
       setSeeding(false);
     }
@@ -642,7 +668,7 @@ export function AdminDashboardPage({
         );
       }
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Unable to update video in Firebase.');
+      setFormError(formatFirestoreUserError(err, 'Unable to update video in Firebase.'));
     } finally {
       setSavingVideoKey(null);
     }
@@ -695,7 +721,7 @@ export function AdminDashboardPage({
           : `Video removed for "${product.name}".`
       );
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Unable to save video to Firebase.');
+      setNotice(formatFirestoreUserError(err, 'Unable to save video to Firebase.'));
     } finally {
       setSavingVideoKey(null);
     }
@@ -792,7 +818,7 @@ export function AdminDashboardPage({
       setNotice(`Price updated for "${product.name}" to ${formatPKR(roundedPrice)}.`);
       await onSettingsChanged();
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Unable to update product price.');
+      setNotice(formatFirestoreUserError(err, 'Unable to update product price.'));
     } finally {
       setSavingPriceKey(null);
     }
@@ -892,8 +918,7 @@ export function AdminDashboardPage({
       setMainVideoSuccess(successLabel);
       setNotice(successLabel);
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'Unable to save main video setting.';
+      const msg = formatFirestoreUserError(err, 'Unable to save main video setting.');
       setMainVideoError(msg);
       setNotice(msg);
     } finally {
@@ -1135,7 +1160,7 @@ export function AdminDashboardPage({
       await loadOverview(fbReady);
       await onSettingsChanged();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Unable to save product.');
+      setFormError(formatFirestoreUserError(err, 'Unable to save product.'));
     } finally {
       setSavingProduct(false);
     }
@@ -1175,28 +1200,36 @@ export function AdminDashboardPage({
   }
 
   async function deleteProduct(p: Product) {
-    if (isFirebaseAdmin) {
-      await deleteProductInFirestore(p.docId || p.slug);
-    } else {
-      await apiFetch(`/api/admin/products/${p.id}`, { method: 'DELETE', authKind: 'admin' });
+    try {
+      if (isFirebaseAdmin) {
+        await deleteProductInFirestore(p.docId || p.slug);
+      } else {
+        await apiFetch(`/api/admin/products/${p.id}`, { method: 'DELETE', authKind: 'admin' });
+      }
+      if (editingId === p.id) resetProductForm();
+      setNotice(`Removed "${p.name}".`);
+      await loadOverview();
+      await onSettingsChanged();
+    } catch (err) {
+      setNotice(formatFirestoreUserError(err, 'Unable to remove product.'));
     }
-    if (editingId === p.id) resetProductForm();
-    setNotice(`Removed "${p.name}".`);
-    await loadOverview();
-    await onSettingsChanged();
   }
 
   async function updateOrder(o: Order, order_status: string, payment_status: string) {
-    if (isFirebaseAdmin && o.docId) {
-      await updateOrderStatusInFirestore(o.docId, o.order_number, order_status, payment_status);
-    } else {
-      await apiFetch(`/api/admin/orders/${o.id}`, {
-        method: 'PATCH',
-        authKind: 'admin',
-        body: JSON.stringify({ order_status, payment_status }),
-      });
+    try {
+      if (isFirebaseAdmin && o.docId) {
+        await updateOrderStatusInFirestore(o.docId, o.order_number, order_status, payment_status);
+      } else {
+        await apiFetch(`/api/admin/orders/${o.id}`, {
+          method: 'PATCH',
+          authKind: 'admin',
+          body: JSON.stringify({ order_status, payment_status }),
+        });
+      }
+      await loadOverview();
+    } catch (err) {
+      setNotice(formatFirestoreUserError(err, 'Unable to update order status.'));
     }
-    await loadOverview();
   }
 
   async function handleSendToTcs(o: Order) {
@@ -1274,7 +1307,7 @@ export function AdminDashboardPage({
       await onSettingsChanged();
       setNotice('Website settings & campaign videos published to homepage.');
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Unable to save website settings.');
+      setNotice(formatFirestoreUserError(err, 'Unable to save website settings.'));
     } finally {
       setSavingSettings(false);
     }
@@ -1452,13 +1485,33 @@ export function AdminDashboardPage({
       </div>
 
       {isFirebaseAdmin && data.offline && (
-        <div className="bg-amber-50 border border-amber-300 text-amber-950 p-5 space-y-1">
+        <div className="bg-amber-50 border border-amber-300 text-amber-950 p-5 space-y-2.5">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-900">
-            Firestore Not Reachable (house-of-rashid)
+            Cloud Firestore Disabled / Unreachable (house-of-rashid)
           </p>
           <p className="text-sm leading-relaxed">
-            Cloud Firestore API returned permission denied on service for project <strong>house-of-rashid</strong>. Enable the Cloud Firestore API and create the <strong>(default)</strong> Firestore database in Firebase Console, then deploy <code className="font-mono text-xs">firestore.rules</code> to sync live orders and catalog updates.
+            Google Cloud is returning <strong>403 Permission denied on service</strong> for <code className="font-mono text-xs">firestore.googleapis.com</code> in project <strong>house-of-rashid</strong>, so creating or saving products to Firestore is blocked. Local catalog data is currently shown. Enable the Cloud Firestore API and create the <strong>(default)</strong> Firestore database, then deploy <code className="font-mono text-xs">firestore.rules</code>:
           </p>
+          <div className="flex flex-wrap gap-2.5 pt-0.5">
+            <a
+              href="https://console.cloud.google.com/apis/library/firestore.googleapis.com?project=house-of-rashid"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-900 text-amber-50 text-xs font-semibold uppercase tracking-wider hover:bg-amber-800 transition-colors"
+            >
+              <span>Enable Firestore API</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+            <a
+              href="https://console.firebase.google.com/project/house-of-rashid/firestore"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-amber-400 text-amber-950 text-xs font-semibold uppercase tracking-wider hover:bg-amber-100 transition-colors"
+            >
+              <span>Open Firestore Console</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
         </div>
       )}
 
@@ -2490,12 +2543,16 @@ export function AdminDashboardPage({
               <button
                 type="button"
                 onClick={async () => {
-                  if (isFirebaseAdmin && r.docId) {
-                    await deleteReviewInFirestore(r.docId);
-                  } else {
-                    await apiFetch(`/api/admin/reviews/${r.id}`, { method: 'DELETE', authKind: 'admin' });
+                  try {
+                    if (isFirebaseAdmin && r.docId) {
+                      await deleteReviewInFirestore(r.docId);
+                    } else {
+                      await apiFetch(`/api/admin/reviews/${r.id}`, { method: 'DELETE', authKind: 'admin' });
+                    }
+                    await loadOverview();
+                  } catch (err) {
+                    setNotice(formatFirestoreUserError(err, 'Unable to delete review.'));
                   }
-                  await loadOverview();
                 }}
                 className="text-xs text-red-700 hover:underline"
               >

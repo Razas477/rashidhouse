@@ -137,7 +137,7 @@ export function ProductCard({
               Coming Soon
             </span>
           )}
-          {!isComingSoon && product.discount_percent > 0 && (
+          {product.discount_percent > 0 && (
             <span className="bg-[#4A1019] text-[#F7F0E6] text-[10px] sm:text-[11px] font-medium px-1.5 sm:px-2 py-0.5 tracking-wide tabular-nums">
               -{product.discount_percent}%
             </span>
@@ -190,22 +190,16 @@ export function ProductCard({
         </div>
 
         <div className="space-y-2 sm:space-y-3 pt-0.5 sm:pt-1">
-          {isComingSoon ? (
-            <div className="text-xs sm:text-sm font-semibold text-[#4A1019] tracking-wider uppercase">
-              Coming Soon
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-baseline justify-center gap-1.5 sm:gap-2">
-              <span className="text-xs sm:text-sm font-bold text-[#130D0A] tabular-nums">
-                {formatPKR(product.price)}
+          <div className="flex flex-wrap items-baseline justify-center gap-1.5 sm:gap-2">
+            <span className="text-xs sm:text-sm font-bold text-[#130D0A] tabular-nums">
+              {formatPKR(product.price)}
+            </span>
+            {product.old_price && product.old_price > product.price && (
+              <span className="text-[11px] sm:text-xs text-[#130D0A]/45 line-through tabular-nums">
+                {formatPKR(product.old_price)}
               </span>
-              {product.old_price && product.old_price > product.price && (
-                <span className="text-[11px] sm:text-xs text-[#130D0A]/45 line-through tabular-nums">
-                  {formatPKR(product.old_price)}
-                </span>
-              )}
-            </div>
-          )}
+            )}
+          </div>
 
           {isComingSoon ? (
             <button

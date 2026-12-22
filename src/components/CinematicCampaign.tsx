@@ -3,8 +3,11 @@ import { ChevronLeft, ChevronRight, Volume2, VolumeX } from 'lucide-react';
 import { buildEmbedSrc, parseCampaignVideos } from '../lib/media';
 import { BrandMonogram } from './BrandLogo';
 
-export const DEFAULT_CAMPAIGN_VIDEO_URL = '/assets/aistudio/1796802781306369_9e705fe4.mp4';
-const LEGACY_CAMPAIGN_VIDEO_URL = '/assets/aistudio/1796659589322626_35f34a26.mp4';
+export const DEFAULT_CAMPAIGN_VIDEO_URL = '/assets/aistudio/WhatsApp_Video_2026-12-20_at_8.00.06_PM_c1c46721.mp4';
+const LEGACY_CAMPAIGN_VIDEO_URLS = [
+  '/assets/aistudio/1796659589322626_35f34a26.mp4',
+  '/assets/aistudio/1796802781306369_9e705fe4.mp4',
+];
 
 interface CinematicCampaignProps {
   videoUrl?: string;
@@ -12,7 +15,10 @@ interface CinematicCampaignProps {
 
 export function CinematicCampaign({ videoUrl }: CinematicCampaignProps) {
   const normalizedUrl = videoUrl
-    ? videoUrl.replaceAll(LEGACY_CAMPAIGN_VIDEO_URL, DEFAULT_CAMPAIGN_VIDEO_URL)
+    ? LEGACY_CAMPAIGN_VIDEO_URLS.reduce(
+        (acc, legacy) => acc.replaceAll(legacy, DEFAULT_CAMPAIGN_VIDEO_URL),
+        videoUrl
+      )
     : undefined;
   const configured = parseCampaignVideos(normalizedUrl);
   const videos =

@@ -18,6 +18,7 @@ import type { User } from 'firebase/auth';
 import { httpsCallable } from 'firebase/functions';
 import {
   db,
+  FIRESTORE_OFFLINE_MESSAGE,
   functions,
   handleFirestoreError,
   isAdminEmail,
@@ -376,10 +377,15 @@ export async function fetchStorefrontFromFirestore(): Promise<{
         if (typeof v === 'string') settings[k] = v;
       }
       if (settings.campaign_video_url) {
-        settings.campaign_video_url = settings.campaign_video_url.replaceAll(
-          '/assets/aistudio/1796659589322626_35f34a26.mp4',
-          '/assets/aistudio/1796802781306369_9e705fe4.mp4'
-        );
+        settings.campaign_video_url = settings.campaign_video_url
+          .replaceAll(
+            '/assets/aistudio/1796659589322626_35f34a26.mp4',
+            '/assets/aistudio/WhatsApp_Video_2026-12-20_at_8.00.06_PM_c1c46721.mp4'
+          )
+          .replaceAll(
+            '/assets/aistudio/1796802781306369_9e705fe4.mp4',
+            '/assets/aistudio/WhatsApp_Video_2026-12-20_at_8.00.06_PM_c1c46721.mp4'
+          );
       }
     }
   } catch (error) {
@@ -540,6 +546,9 @@ export async function fetchProductsFromFirestore(filters?: {
       .filter((d) => !REMOVED_SAMPLE_SLUGS.has(d.id))
       .map((d) => mapDocToProduct(d.id, d.data() as Record<string, unknown>));
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      return [];
+    }
     handleFirestoreError(error, OperationType.LIST, path);
   }
 
@@ -597,6 +606,9 @@ export async function fetchProductDetailFromFirestore(slug: string): Promise<{
       product = mapDocToProduct(snap.id, snap.data() as Record<string, unknown>);
     }
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      return { product: null, reviews: [], related: [] };
+    }
     handleFirestoreError(error, OperationType.GET, path);
   }
 
@@ -632,6 +644,9 @@ export async function fetchProductDetailFromFirestore(slug: string): Promise<{
       };
     });
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      return { product, reviews: [], related: [] };
+    }
     handleFirestoreError(error, OperationType.LIST, revPath);
   }
 
@@ -1239,6 +1254,9 @@ export async function trackFirestoreOrder(
     if (error instanceof Error && error.message.includes('Phone number does not match')) {
       throw error;
     }
+    if (isFirestoreOfflineError(error)) {
+      throw new Error(FIRESTORE_OFFLINE_MESSAGE);
+    }
     handleFirestoreError(error, OperationType.GET, path);
   }
 }
@@ -1356,6 +1374,7 @@ export async function fetchAdminDashboardFromFirestore(): Promise<{
     };
   }
 
+  let anyOffline = Boolean(base.offline);
   let orders: Order[] = [];
   try {
     const snap = await getDocs(
@@ -1410,7 +1429,9 @@ export async function fetchAdminDashboardFromFirestore(): Promise<{
       })
     );
   } catch (error) {
-    if (!isFirestoreOfflineError(error)) {
+    if (isFirestoreOfflineError(error)) {
+      anyOffline = true;
+    } else {
       handleFirestoreError(error, OperationType.LIST, 'orders');
     }
   }
@@ -1435,7 +1456,9 @@ export async function fetchAdminDashboardFromFirestore(): Promise<{
       };
     });
   } catch (error) {
-    if (!isFirestoreOfflineError(error)) {
+    if (isFirestoreOfflineError(error)) {
+      anyOffline = true;
+    } else {
       handleFirestoreError(error, OperationType.LIST, 'contactMessages');
     }
   }
@@ -1455,7 +1478,9 @@ export async function fetchAdminDashboardFromFirestore(): Promise<{
       };
     });
   } catch (error) {
-    if (!isFirestoreOfflineError(error)) {
+    if (isFirestoreOfflineError(error)) {
+      anyOffline = true;
+    } else {
       handleFirestoreError(error, OperationType.LIST, 'newsletterSubscribers');
     }
   }
@@ -1470,7 +1495,7 @@ export async function fetchAdminDashboardFromFirestore(): Promise<{
 
   return {
     seeded: base.seeded,
-    offline: base.offline,
+    offline: anyOffline,
     metrics: {
       total_revenue: totalRevenue,
       total_orders: orders.length,
@@ -1533,10 +1558,18 @@ export async function seedCatalogToFirestore(payload: {
     ),
     hero_video_url: clampStr(payload.settings.hero_video_url || '', 500),
     campaign_video_url: clampStr(
-      (payload.settings.campaign_video_url || '/assets/aistudio/1796802781306369_9e705fe4.mp4').replaceAll(
-        '/assets/aistudio/1796659589322626_35f34a26.mp4',
-        '/assets/aistudio/1796802781306369_9e705fe4.mp4'
-      ),
+      (
+        payload.settings.campaign_video_url ||
+        '/assets/aistudio/WhatsApp_Video_2026-12-20_at_8.00.06_PM_c1c46721.mp4'
+      )
+        .replaceAll(
+          '/assets/aistudio/1796659589322626_35f34a26.mp4',
+          '/assets/aistudio/WhatsApp_Video_2026-12-20_at_8.00.06_PM_c1c46721.mp4'
+        )
+        .replaceAll(
+          '/assets/aistudio/1796802781306369_9e705fe4.mp4',
+          '/assets/aistudio/WhatsApp_Video_2026-12-20_at_8.00.06_PM_c1c46721.mp4'
+        ),
       4000
     ),
     updatedAt: serverTimestamp(),
@@ -1594,7 +1627,15 @@ export async function seedCatalogToFirestore(payload: {
     });
   }
 
-  const existingProdSnap = await getDocs(query(collection(db, 'products'), limit(100)));
+  let existingProdSnap;
+  try {
+    existingProdSnap = await getDocs(query(collection(db, 'products'), limit(100)));
+  } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      throw new Error(FIRESTORE_OFFLINE_MESSAGE);
+    }
+    handleFirestoreError(error, OperationType.LIST, 'products');
+  }
   const existingProdMap = new Map(existingProdSnap.docs.map((d) => [d.id, d.data()]));
 
   for (const oldSlug of REMOVED_SAMPLE_SLUGS) {
@@ -1689,10 +1730,21 @@ export async function seedCatalogToFirestore(payload: {
   try {
     await batch.commit();
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      throw new Error(FIRESTORE_OFFLINE_MESSAGE);
+    }
     handleFirestoreError(error, OperationType.WRITE, 'products');
   }
 
-  const existingRevSnap = await getDocs(query(collection(db, 'reviews'), limit(50)));
+  let existingRevSnap;
+  try {
+    existingRevSnap = await getDocs(query(collection(db, 'reviews'), limit(50)));
+  } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      throw new Error(FIRESTORE_OFFLINE_MESSAGE);
+    }
+    handleFirestoreError(error, OperationType.LIST, 'reviews');
+  }
   const existingRevIds = new Set(existingRevSnap.docs.map((d) => d.id));
   const reviewsBatch = writeBatch(db);
   let hasReviewsToWrite = false;
@@ -1722,6 +1774,9 @@ export async function seedCatalogToFirestore(payload: {
     try {
       await reviewsBatch.commit();
     } catch (error) {
+      if (isFirestoreOfflineError(error)) {
+        throw new Error(FIRESTORE_OFFLINE_MESSAGE);
+      }
       handleFirestoreError(error, OperationType.WRITE, 'reviews');
     }
   }
@@ -1902,6 +1957,9 @@ export async function saveProductInFirestore(params: {
       return slug;
     }
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      throw new Error(FIRESTORE_OFFLINE_MESSAGE);
+    }
     handleFirestoreError(error, OperationType.WRITE, `products/${slug}`);
   }
 }
@@ -1971,6 +2029,9 @@ export async function updateProductPriceInFirestore(
       });
     }
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      throw new Error(FIRESTORE_OFFLINE_MESSAGE);
+    }
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
@@ -2034,6 +2095,9 @@ export async function updateProductVideoInFirestore(
     }
     return cleanVideoUrl;
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      throw new Error(FIRESTORE_OFFLINE_MESSAGE);
+    }
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
@@ -2043,6 +2107,9 @@ export async function deleteProductInFirestore(docId: string): Promise<void> {
   try {
     await deleteDoc(doc(db, 'products', docId));
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      throw new Error(FIRESTORE_OFFLINE_MESSAGE);
+    }
     handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
@@ -2067,6 +2134,9 @@ export async function updateOrderStatusInFirestore(
   try {
     await batch.commit();
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      throw new Error(FIRESTORE_OFFLINE_MESSAGE);
+    }
     handleFirestoreError(error, OperationType.UPDATE, `orders/${orderDocId}`);
   }
 }
@@ -2194,6 +2264,9 @@ export async function deleteReviewInFirestore(docId: string): Promise<void> {
   try {
     await deleteDoc(doc(db, 'reviews', docId));
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      throw new Error(FIRESTORE_OFFLINE_MESSAGE);
+    }
     handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
@@ -2223,6 +2296,9 @@ export async function saveSettingsInFirestore(draft: Record<string, string>): Pr
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      throw new Error(FIRESTORE_OFFLINE_MESSAGE);
+    }
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
